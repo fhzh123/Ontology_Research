@@ -20,7 +20,7 @@
       "mean": {"accuracy": 5.0, "completeness": 5.0, "citation": 4.0, "conciseness": 4.0, "unsupported": 5.0}
     }
   },
-  "head_to_head": {"wins": {"v1": 0, "v2": 1}, "draws": 0, "n": 1},
+  "head_to_head": {"wins": {"v1": 0, "v2": 1}, "draws": 0, "ungraded": 0, "n": 1},
   "items": [
     {
       "id": "CQ01",

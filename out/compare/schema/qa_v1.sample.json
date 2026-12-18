@@ -7,6 +7,7 @@
   "systems": {
     "v1": {
       "db": "out/v1_full/kms.db",
+      "answer_cache": "out/compare/cache/v1",
       "n": 1,
       "limit": null,
       "latency": {
@@ -33,6 +34,14 @@
         "passed": 1,
         "pass_rate": 1.0,
         "agreed_with_rule": 0
+      },
+      "regression": {
+        "passed": false,
+        "frozen": 36,
+        "held": [],
+        "lost": [],
+        "ungraded": ["CQ01"],
+        "missing": ["CQ04"]
       },
       "by_type": {
         "lookup": {
