@@ -79,6 +79,98 @@ def surface_key(label: str, pack: Pack | None = None) -> tuple[str, str]:
     return _norm_for(pack).surface_key(label)
 
 
+_TIME = re.compile(r"\b(\d{1,2}):(\d{2})(?::(\d{2}))?\b")
+_FAMILIES = ("Quantity", "Schedule")
+
+
+def _ancestors(conn: sqlite3.Connection, class_id: str | None) -> set[str]:
+    out: set[str] = set()
+    while class_id and class_id not in out:
+        out.add(class_id)
+        row = conn.execute("SELECT parent_id FROM onto_class WHERE class_id=?", (class_id,)).fetchone()
+        class_id = row[0] if row else None
+    return out
+
+
+def _family(conn: sqlite3.Connection, prop_id: str, obj_class: str) -> str | None:
+    """'Quantity' | 'Schedule' | None: by the property's range first, then by the object's class ancestry."""
+    row = conn.execute("SELECT kind, range FROM onto_property WHERE prop_id=?", (prop_id,)).fetchone()
+    if not row or row[0] != "object":
+        return None
+    for anc in (_ancestors(conn, row[1]), _ancestors(conn, obj_class)):
+        for fam in _FAMILIES:
+            if fam in anc:
+                return fam
+    return None
+
+
+def _times(*texts: str | None) -> list[str]:
+    for t in texts:
+        found = [f"{int(h):02d}:{m}" + (f":{sec}" if sec else "") for h, m, sec in _TIME.findall(t or "")]
+        if found:
+            return found
+    return []
+
+
+def split_object_literals(results: list[ExtractionResult], conn: sqlite3.Connection) -> int:
+    """An object-property claim that also carries a literal (value_num/value_text/unit) is split in two:
+    (1) the object claim without the literal; (2) data claim(s) on the object entity:
+        Quantity family → `value` (+ `unit`); Schedule family → startTime/endTime (clock times) or `duration`.
+    Evidence is copied unchanged. Needs entity_ids filled (run after the canonical pass). Returns number of splits."""
+    props = {r[0] for r in conn.execute("SELECT prop_id FROM onto_property")}
+    n = 0
+    for r in results:
+        extra: list = []
+        for c in r.claims:
+            if (c.value_num is None and not c.value_text and not c.unit) or (c.object is not None and not c.object.entity_id):
+                continue
+            fam = _family(conn, c.prop_id, c.object.class_id if c.object else "")
+            if fam is None:
+                continue
+            if c.object is None:
+                # literal sat on an object property with no object: mint the Quantity/Schedule entity from subject + value
+                rng = conn.execute("SELECT range FROM onto_property WHERE prop_id=?", (c.prop_id,)).fetchone()[0]
+                lit = c.value_text or f"{int(c.value_num) if float(c.value_num).is_integer() else c.value_num}"
+                label = _plain(f"{c.subject.label} {lit}{c.unit or ''}" if c.value_text is None else f"{c.subject.label} {lit}")
+                if not conn.execute("SELECT 1 FROM onto_class WHERE class_id=?", (rng,)).fetchone():
+                    continue
+                eid = entity_id(rng, label)
+                c.object = EntityRef(label=label, class_id=rng, canonical_label=label, entity_id=eid)
+                conn.execute("INSERT OR IGNORE INTO entity(entity_id,label,class_id) VALUES (?,?,?)", (eid, label, rng))
+                conn.execute("INSERT OR IGNORE INTO entity_alias(alias,entity_id) VALUES (?,?)", (label, eid))
+            quote = c.evidence.quote
+            made: list = []
+
+            def data(prop, text=None, num=None, unit=None):
+                if prop in props:
+                    d = c.model_copy(deep=True)
+                    d.subject, d.object = c.object.model_copy(deep=True), None
+                    d.prop_id, d.value_text, d.value_num, d.unit, d.scope = prop, text, num, unit, ""
+                    made.append(d)
+
+            if fam == "Quantity":
+                if c.value_num is not None:
+                    data("value", c.value_text or (str(int(c.value_num)) if float(c.value_num).is_integer() else str(c.value_num)), c.value_num, c.unit)
+                elif c.value_text:
+                    data("value", c.value_text, None, c.unit)
+                if c.unit and c.unit in quote and (c.value_num is not None or c.value_text):
+                    data("unit", c.unit)
+            else:
+                ts = _times(c.value_text, quote)
+                if len(ts) >= 2:
+                    data("startTime", ts[0])
+                    data("endTime", ts[1])
+                elif c.value_text or c.value_num is not None or c.unit:
+                    text = c.value_text or f"{int(c.value_num) if float(c.value_num).is_integer() else c.value_num}{c.unit or ''}"
+                    data("duration", text, c.value_num, c.unit)
+            if made:
+                c.value_text = c.value_num = c.unit = None
+                extra.extend(made)
+                n += 1
+        r.claims.extend(extra)
+    return n
+
+
 def _digits(s: str) -> list[str]:
     return re.findall(r"\d+", s)
 
@@ -167,6 +259,7 @@ def canonicalize(results: list[ExtractionResult], conn: sqlite3.Connection, pack
         entities[eid] = (ref.class_id, canon_label)
         aliases.add((_plain(ref.label), eid))
         aliases.add((disp, eid))
+    split_object_literals(results, conn)
     for r in results:
         r.part_of = sorted({(prov_map.get(c, c), prov_map.get(p, p)) for c, p in r.part_of})
 

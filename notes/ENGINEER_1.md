@@ -29,3 +29,9 @@
 - 30건 샘플 오프라인 빌드 후 카드: 78행/34엔티티, 생성 0.01s, 조회 0.1ms.
 - 미연결(Manager): 빌드 끝에 `build_cards(conn)` 호출, 질의 시 `get_cards`. 병합(Exchange/DomesticExchange)은 3단계 재빌드로 미룸.
 - 테스트: tests/v2/test_extract.py 8개, 전체 `pytest tests` 64 passed. kms/v1·out/v1_full 무수정.
+
+### v2: object 속성의 리터럴 분리 (FAIL_SCHEMA 대응)
+- `canonical.split_object_literals`: hasQuantity/hasSchedule(range가 Quantity/Schedule 계열)에 value_num/value_text/unit이 붙은 후보를 (1) 리터럴 없는 object 클레임 + (2) object 엔티티 주어의 데이터 클레임(Quantity: value[+unit], Schedule: 시각 2개→startTime/endTime, 아니면 duration)으로 분리. evidence 동일 복사.
+- object가 비어 있는 경우(Manager 빌드 FAIL_SCHEMA 53건 중 19건)는 object 엔티티를 `{subject} {값}` 라벨, 클래스=속성 range로 생성(entity 행도 삽입).
+- 검증: Manager out/v2 rejected_claim FAIL_SCHEMA 53건 → 분리 후 gatekeeper `_check_schema` 52건 통과, 1건(hasCondition+리터럴)은 범위 밖.
+- extractor 프롬프트 규칙 8 추가 → v2 LLM 캐시 키가 바뀜(재호출 필요).
