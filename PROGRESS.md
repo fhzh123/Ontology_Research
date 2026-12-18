@@ -14,9 +14,9 @@
 | 엔지니어 | 터미널 | 에이전트 | 과제 파일 | 상태 |
 |---|---|---|---|---|
 | Engineer_1 | t4y | claude | TASKS/E1_extract.md (TBox, 추출, 정규화, TTL/SHACL, 품질) | 배정 |
-| Engineer_2 | t4z | claude | TASKS/E2_viz.md (HTML 시각화) | 배정 |
+| Engineer_2 | t4z | claude | TASKS/E4_store.md (DB, gatekeeper, 뷰, Tier-1) | 배정 |
 | Engineer_3 | t51 | codex | TASKS/E3_ingest.md (PDF→청크, OCR) | 배정 |
-| Engineer_4 | t52 | codex | TASKS/E4_store.md (DB, gatekeeper, 뷰, Tier-1) | 배정 |
+| Engineer_4 | t52 | codex | TASKS/E2_viz.md (HTML 시각화; 5h 한도 13%라 1:51PM 리셋 후 본격) | 배정 |
 | Engineer_5 | t55 | grok | TASKS/E5_eval.md (골든 CQ, 평가) | 배정 |
 | Manager | t50 | claude | kms/query 라우터, kms/cli.py, 통합/머지, docs/ 아키텍처 보고서 HTML | 진행 |
 

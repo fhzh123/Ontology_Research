@@ -1,4 +1,4 @@
-# Engineer_4 — Storage & Gatekeeper & Semantic Views (kms/store/)
+# Engineer_2 — Storage & Gatekeeper & Semantic Views (kms/store/)
 먼저 TASKS/COMMON.md 수행. 보고서 §2.4(6분류 게이트, PROV-O), §2.3(LCWA), §2.5(시맨틱 계약) 읽기.
 ## 해야 할 일
 - `db.py`: `connect(path, reset=False)` (schema.sql 적용, WAL, foreign_keys), `save_tbox(conn, tbox)` (onto_class/onto_property upsert).

@@ -17,8 +17,8 @@
 |---|---|---|
 | `kms/ingest/` `tests/ingest/` | Engineer_3 | PDF→Document/Chunk, 스캔 페이지 감지·OCR, DB 적재, FTS |
 | `kms/extract/` `kms/ontology/` `tests/extract/` | Engineer_1 | TBox 시드/유도, ABox 클레임 추출(LLM+규칙), 별칭 정규화, TTL/SHACL 내보내기, 온톨로지 품질지표 |
-| `kms/store/` `tests/store/` | Engineer_4 | DB 열기/초기화, Gatekeeper(스팬 검증+6분류 라우팅), closure, 시맨틱 뷰, Tier-1 조회 함수 |
-| `viz/` `tests/viz/` | Engineer_2 | DB를 읽어 만드는 정적 HTML 탐색기 (온톨로지 그래프/RDB/출처/QA) |
+| `kms/store/` `tests/store/` | Engineer_2 | DB 열기/초기화, Gatekeeper(스팬 검증+6분류 라우팅), closure, 시맨틱 뷰, Tier-1 조회 함수 |
+| `viz/` `tests/viz/` | Engineer_4 | DB를 읽어 만드는 정적 HTML 탐색기 (온톨로지 그래프/RDB/출처/QA) |
 | `kms/eval/` `tests/eval/` | Engineer_5 | 골든 역량질문(CQ) 세트 + 평가 하네스 |
 | `kms/query/` `kms/cli.py` `docs/` | Manager | 질의 라우터(T1→T2 Text-to-SQL→T3 검색), CLI, 통합, 보고서 |
 
@@ -34,7 +34,7 @@ kms.extract.extractor.extract_chunk(chunk: Chunk, tbox: TBox) -> ExtractionResul
 kms.extract.canonical.canonicalize(results: list[ExtractionResult], conn) -> list[ExtractionResult]  # entity_id 채움, unresolved 기록
 kms.ontology.export.export_ttl(conn, out_dir: Path) -> list[Path]   # ontology.ttl, abox.ttl, shapes.ttl
 kms.ontology.quality.quality_report(conn) -> dict      # OntoQA/OOPS!류 지표 + pySHACL 결과
-# Engineer_4
+# Engineer_4 (Engineer_2)
 kms.store.db.connect(path: Path, reset: bool = False) -> sqlite3.Connection   # schema.sql 적용
 kms.store.db.save_tbox(conn, tbox: TBox) -> None
 kms.store.gatekeeper.ingest_claim(conn, cand: ClaimCandidate) -> GateDecision

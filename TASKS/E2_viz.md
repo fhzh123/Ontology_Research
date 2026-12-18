@@ -1,4 +1,4 @@
-# Engineer_2 — Visualization HTML (viz/)
+# Engineer_4 — Visualization HTML (viz/)
 먼저 TASKS/COMMON.md 수행. **`/frontend-design:frontend-design` 스킬을 먼저 호출**하고 그 지침대로 디자인 방향을 정한 뒤 만든다. 사용자는 "온톨로지화가 잘 됐는지 눈으로 확인"하는 게 핵심 목적이다. 예쁘고, 밀도 있고, 탐색 가능하게.
 ## 해야 할 일
 - `viz/build_viz.py: build_viz(db_path, out_dir, quality: dict|None=None, eval: dict|None=None) -> list[Path]` — SQLite(kms/schema.sql 스키마)를 읽어 JSON을 **HTML에 인라인 임베드**한 정적 페이지 생성(서버 불필요, file://로 열림). 외부 JS는 CDN 1~2개까지 허용(예: cytoscape 또는 d3), 오프라인 대비 실패 시 표는 보이게.
