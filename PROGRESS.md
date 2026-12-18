@@ -2,6 +2,7 @@
 
 > 크레딧이 끊기면: 이 파일 → CONTRACT.md → 각 엔지니어 worktree의 `notes/ENGINEER_N.md` 순서로 읽고 재개.
 > 엔지니어 상태: `hc ls --table` (Manager=t50, E1=t4y, E2=t4z, E3=t51, E4=t52, E5=t55)
+> 경로: `/Users/selectstar/Github/.worktrees/Ontology_Engineering-{Manager,Engineer_N}` (2026-12-18 이름 변경, 옛 Ontology_Research-* 경로는 심볼릭 링크로 유지)
 
 ## 결정 사항
 - DB = SQLite(FTS5 trigram). Postgres 없음. EXCLUDE/bitemporal → gatekeeper 코드 + valid_from/to.
@@ -53,3 +54,15 @@
 - eval: 채점기 공백 정규화 버그 수정(골든 needle이 PDF 띄어쓰기 없는 원문). LLM 채점 36/58(62%), 규칙 19/58. unknown 5/5, citation 78%.
   실패 유형: T3 검색 누락("근거 없음" 오답, CQ17/29/40/41), 교육자료↔매뉴얼 충돌 질문 0/3, 부분 답변.
 - 다음 개선 후보: (1) T3 검색 k↑ + 같은 쪽 인접 청크 확장 + 문서유형 다양성 (2) 추출 프롬프트에 서머타임/시장 구분을 scope로 (3) 충돌 질문은 v_conflict 근거 주입
+
+## v2 (3초 응답) 기획 — 2026-12-18
+- 실측: 비LLM < 0.2s, 지연 = LLM 순차 호출(최대 4회). Sonnet 5.5 thinking 기본 ON(TTFT 2.8s), OFF 시 1.8–2.1s 완료, Haiku 1.0s.
+- 엔지니어 5명 제안서(각 worktree notes/V2_PROPOSAL_ENGINEER_N.md) → TASKS/V2_PLAN.md 초안 → 교차검토 반영(v0.2).
+- 사용자 결정 대기: SLA 정의(검증된 최종 답변 vs 첫 글자), 모델 A/B, 자유 Text-to-SQL 동기경로 제외.
+
+## 2026-12-18 v1/v2 분리 + v2 구축 착수 (Manager)
+- v1 동결: 태그 `v1.0`, 코드 `kms/v1/`. 전체 빌드 산출물은 `out/v1_full/`로 보존(평가 36/58).
+- `kms/v2/`는 v1 복사본에서 시작했다. `--ver v1|v2`, 산출물은 `out/<ver>/`.
+- 회귀 확인: v1 30건 빌드에서 LLM 실호출 0회(캐시 97회 적중), 클래스 60, 후보 120, NEW 117, REJECT 5, SUPERSEDE 1로 이전과 같다. 테스트 56개 통과.
+- 엔지니어 8명 배정은 `TASKS/V2_BUILD.md`에 있다. E6(Grok)·E7(Neon)·E8(Carbon) 합류, 워크트리는 `Ontology_Engineering-Engineer_6..8`.
+- 다음 단계: 엔지니어 완료 보고 → 머지 → Manager가 v2 라우터 작성 → v1·v2 30건 빌드와 질문 지연 비교 → 사용자 보고.
