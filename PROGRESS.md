@@ -53,3 +53,8 @@
 - eval: 채점기 공백 정규화 버그 수정(골든 needle이 PDF 띄어쓰기 없는 원문). LLM 채점 36/58(62%), 규칙 19/58. unknown 5/5, citation 78%.
   실패 유형: T3 검색 누락("근거 없음" 오답, CQ17/29/40/41), 교육자료↔매뉴얼 충돌 질문 0/3, 부분 답변.
 - 다음 개선 후보: (1) T3 검색 k↑ + 같은 쪽 인접 청크 확장 + 문서유형 다양성 (2) 추출 프롬프트에 서머타임/시장 구분을 scope로 (3) 충돌 질문은 v_conflict 근거 주입
+
+## v2 (3초 응답) 기획 — 2026-12-18
+- 실측: 비LLM < 0.2s, 지연 = LLM 순차 호출(최대 4회). Sonnet 5.5 thinking 기본 ON(TTFT 2.8s), OFF 시 1.8–2.1s 완료, Haiku 1.0s.
+- 엔지니어 5명 제안서(각 worktree notes/V2_PROPOSAL_ENGINEER_N.md) → TASKS/V2_PLAN.md 초안 → 교차검토 반영(v0.2).
+- 사용자 결정 대기: SLA 정의(검증된 최종 답변 vs 첫 글자), 모델 A/B, 자유 Text-to-SQL 동기경로 제외.
