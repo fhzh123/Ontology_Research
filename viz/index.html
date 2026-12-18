@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:">
+  <meta name="color-scheme" content="light">
+  <title>온톨로지 검증 탐색기</title>
+  <style><!-- STYLE --></style>
+</head>
+<body>
+  <a class="skip" href="#workspace">본문으로 이동</a>
+  <aside class="sidebar">
+    <a class="brand" href="#overview"><span class="brand-mark" aria-hidden="true">∴</span><span>온톨로지<br> 검증 탐색기</span></a>
+    <nav id="navigation" aria-label="탐색기 메뉴">
+      <a href="#overview"><span aria-hidden="true">◫</span>개요</a>
+      <a href="#ontology"><span aria-hidden="true">◇</span>온톨로지</a>
+      <a href="#graph"><span aria-hidden="true">⌘</span>지식 그래프</a>
+      <a href="#rdb"><span aria-hidden="true">▤</span>RDB 탐색</a>
+      <a href="#provenance"><span aria-hidden="true">≡</span>출처 추적</a>
+      <a href="#quality"><span aria-hidden="true">◎</span>충돌 및 품질</a>
+      <a href="#qa"><span aria-hidden="true">↳</span>질의응답</a>
+    </nav>
+    <div class="sidebar-foot"><span class="status-dot" aria-hidden="true"></span> SQLite 스냅샷</div>
+  </aside>
+  <main id="workspace" tabindex="-1">
+    <noscript>탐색기를 사용하려면 브라우저에서 자바스크립트를 활성화하세요.</noscript>
+    <header class="page-header"><h1 id="page-title">개요</h1><p id="page-description"></p></header>
+    <div id="content"></div>
+  </main>
+  <script type="application/json" id="snapshot"><!-- DATA --></script>
+  <script><!-- SCRIPT --></script>
+</body>
+</html>

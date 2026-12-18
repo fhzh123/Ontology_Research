@@ -1,0 +1,34 @@
+# Engineer_5 — Golden CQ & Eval
+
+상태: 완료 (offline). 계약 파일은 수정하지 않음.
+
+## 산출물
+- `kms/eval/golden_cqs.jsonl` — 골든 CQ 58문항
+- `kms/eval/run.py` — `run_eval(conn, answer_fn) -> dict`
+- `tests/eval/test_golden.py` — 인용 실재 검증 + 더미/오라클 하네스
+- 결과 파일: `out/eval/eval_result.json` (`KMS_OUT_DIR` 기준, gitignore)
+
+## 문항 분포
+lookup 8, time 8, numeric 12, procedure 6, negative 8, compare 8, conflict 3, unknown 5.
+난이도 easy 15 / mid 30 / hard 13.
+
+유형은 장 운영시간, 가격제한폭·호가단위, 수수료/세금, 인증서 발급 절차, KRX vs NXT, 문서상 불가, 교육자료↔업무매뉴얼 교차, 미수록(UNKNOWN)을 포함한다.
+
+## 결정
+- D09·D10은 스캔본이라 텍스트가 제목뿐(D09 약 600자, D10 약 100자)이다. 본문 인용이 불가능해 골든 출처에서 제외했다. OCR은 API 키가 없어 하지 않았다.
+- quote는 pymupdf `get_text("text")`의 해당 페이지 정확 부분문자열만 사용한다. 표가 읽기 순서로 풀린 D05에서 열 귀속이 불명확한 수치는 국가명이 문장 안에 있는 것만 넣었다.
+- UNKNOWN 5문항(신용융자 이자율, 비트코인 수수료, 코스피200 선물 승수, 연금저축 위탁수수료, ASX 정규장 시간)은 텍스트 층에 답이 없다. 스위스는 거래가능 10개국 열거에 없으므로 negative(포함되지 않음)이지 UNKNOWN이 아니다.
+- 충돌 3건: (1) KRX 시간외단일가 16:00~18:00(D01) vs 26.09.14 폐지(D08), (2) NXT 애프터마켓 15:30 단일가 포함(D02) vs 15:40~20:00 요약(D08), (3) NXT 거래정지 종목의 익일 시간외단일가 가능(D02) vs 같은 폐지 기술(D08).
+- 교차 일치: 가격제한폭 ±30%, 기준가=KRX 전일 정규장 종가, 프리마켓은 접속매매, 공매도는 메인마켓만, 3영업일째 수도결제, NXT Random End 없음.
+
+## 채점
+기본은 규칙 채점. `must_contain`은 답 문자열의 정확 부분문자열. unknown은 `status=='UNKNOWN'`이어야 하고, 출처가 없으면 인용을 달면 오답이다. 그 외는 바늘 전부 포함이고 status가 UNKNOWN이 아니어야 한다. 인용 정확도는 골든 source의 (doc_id, page)가 citation에 모두 있을 때의 비율. 통과는 내용과 인용을 모두 만족할 때. tier는 분포만 집계한다.
+`use_llm=True`이고 키가 있을 때만 LLM 2차 의견을 붙인다. offline이면 `OfflineCacheMiss`/offline 분기로 규칙 점수를 유지한다.
+`conn`에 `chunk` 테이블이 있으면 `db_grounding`으로 인용문이 같은 페이지 청크의 부분문자열인 비율을 덧붙인다. 채점 자체는 골든 파일을 기준으로 하며 DB가 비어 있어도 동작한다.
+
+## 검증
+`/Users/selectstar/Github/Ontology_Research/.venv/bin/python -m pytest tests/eval -q` → 8 passed.
+오라클 answer_fn 통과율 1.0. 전부 UNKNOWN인 더미는 unknown만 통과.
+
+## 남은 일
+질의 라우터(Manager)가 `run_eval`에 연결되면 양성 CQ·UNKNOWN 게이트(목표 100%)를 이 세트로 측정하면 된다. D09/D10 OCR이 생기면 해외주식 업무매뉴얼 교차 문항을 추가할 수 있다. 계약 변경 요청 없음.

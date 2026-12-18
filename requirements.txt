@@ -1,0 +1,8 @@
+pymupdf
+rdflib
+pyshacl
+openai
+anthropic
+pydantic>=2
+python-dotenv
+pytest

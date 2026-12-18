@@ -1,0 +1,66 @@
+"""Chunk → ExtractionResult. LLM path (cached) with rule-based offline fallback. Owner: Engineer_1."""
+from __future__ import annotations
+
+import re
+
+from kms.extract.rules import extract_by_rules
+from kms.llm import OfflineCacheMiss, get_llm
+from kms.models import Chunk, ExtractionResult, TBox
+
+_SYSTEM = """당신은 증권 업무 문서에서 사실(claim)을 추출하는 정보추출기다. 주어진 TBox(클래스/속성)만 사용한다.
+규칙:
+1. evidence.quote 는 chunk 원문에서 **글자 그대로 복사한 연속 부분문자열**이어야 한다(공백·기호·<br> 포함, 수정 금지). chunk_id 는 입력 chunk_id 를 그대로 쓴다.
+2. 수치(value_num)는 반드시 quote 안에 등장해야 한다. 값은 추측·계산하지 말고 문서에 적힌 값만 쓴다. 시각은 HH:MM 으로 value_text 에 쓴다.
+3. "단, ~", "※ ~" 같은 단서는 condition_text 에 원문으로 넣는다.
+4. "~만 가능", "다음과 같다(열거)" 처럼 목록이 완결임을 말하면 coverage 에 CoverageCandidate(is_exhaustive=true)로 넣는다.
+5. 포함관계(예: 프리마켓은 NXT 거래시간의 일부)는 part_of 에 [자식 '{class_id}:{label}', 부모 '{class_id}:{label}'] 로 쓴다.
+6. subject/object 의 class_id 는 TBox 에 있는 것만. scope 는 '정규장','매수' 같은 짧은 한정어(없으면 빈 문자열).
+7. 표는 행 단위로: 헤더가 시장/거래소(주체)를, 첫 열이 항목(속성)을 정한다.
+8. 근거 없는 사실은 만들지 않는다. 추출할 것이 없으면 빈 목록."""
+
+
+def _tbox_prompt(tbox: TBox) -> str:
+    cl = "\n".join(f"- {c.class_id} ({c.label_ko})" + (f" ⊂ {c.parent_id}" if c.parent_id else "") for c in tbox.classes)
+    pr = "\n".join(f"- {p.prop_id}: {p.domain} → {p.range}" + (" [functional]" if p.functional else "") for p in tbox.properties)
+    return f"## 클래스\n{cl}\n## 속성\n{pr}"
+
+
+def _repair_quote(quote: str, text: str) -> str | None:
+    """Exact slice of `text` equal to `quote` modulo whitespace, else None."""
+    if quote in text:
+        return quote
+    toks = quote.split()
+    if not toks:
+        return None
+    pat = r"\s*".join(re.escape(t) for t in toks)
+    m = re.search(pat, text)
+    return m.group(0) if m else None
+
+
+def _llm_extract(chunk: Chunk, tbox: TBox, llm) -> ExtractionResult:
+    user = f"chunk_id: {chunk.chunk_id}\nkind: {chunk.kind}\nsection: {' > '.join(chunk.section_path)}\n---\n{chunk.text}"
+    res = llm.complete_json(f"{_SYSTEM}\n\n{_tbox_prompt(tbox)}", user, ExtractionResult)
+    tag = f"llm:{llm.s.model}"
+    for c in res.claims:
+        c.extractor = tag
+        c.evidence.chunk_id = chunk.chunk_id
+        fixed = _repair_quote(c.evidence.quote, chunk.text)
+        if fixed:
+            c.evidence.quote = fixed
+    for cv in res.coverage:
+        cv.evidence.chunk_id = chunk.chunk_id
+        fixed = _repair_quote(cv.evidence.quote, chunk.text)
+        if fixed:
+            cv.evidence.quote = fixed
+    return res
+
+
+def extract_chunk(chunk: Chunk, tbox: TBox) -> ExtractionResult:
+    llm = get_llm()
+    # headings carry no facts on their own; they reach the LLM as section_path context of body chunks
+    if not llm.offline and chunk.kind != "heading" and len(chunk.text.strip()) >= 12:
+        try:
+            return _llm_extract(chunk, tbox, llm)
+        except (OfflineCacheMiss, ValueError):
+            pass
+    return extract_by_rules(chunk, tbox)
