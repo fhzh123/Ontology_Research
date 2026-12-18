@@ -1,0 +1,84 @@
+{
+  "project_title": "Ontology-Driven Docs-to-RDB Knowledge Management System (KMS) & Text-to-SQL Reasoning",
+  "skill": "claude-deep-research",
+  "mode": "ultradeep",
+  "phases_executed": [
+    "1_SCOPE",
+    "2_PLAN",
+    "3_RETRIEVE",
+    "4_TRIANGULATE",
+    "4.5_OUTLINE_REFINEMENT",
+    "5_SYNTHESIZE",
+    "6_CRITIQUE_MULTI_AGENT_DEBATE",
+    "7_REFINE_POC_VERIFICATION",
+    "8_PACKAGE"
+  ],
+  "execution_date": "2026-12-18",
+  "high_materiality_assumptions": [
+    "Target KMS domain prioritizes high-precision policy, regulatory, financial, or operational rules (numeric rates, temporal intervals, eligibility lists) where factual contradictions and hallucinations carry substantial business cost.",
+    "Relational engine baseline assumes PostgreSQL 15+ (with range types, btree_gist or integer-slot range exclusion constraints, Views, and PL/pgSQL functions).",
+    "Trading time intervals default to SQL:2011 half-open [open, close) semantics in declared timezone (Asia/Seoul KST for Doc B) unless source text explicitly asserts closed-end inclusion.",
+    "Local Closed-World Assumption (LCWA) negation ('NOT_TRADABLE') is permitted strictly within human-approved exhaustive policy coverage scopes; uncovered regions default to epistemic UNKNOWN_OUT_OF_SCOPE."
+  ],
+  "herdr_team_topology": [
+    {
+      "terminal": "t4k",
+      "agent": "Research_Manager",
+      "engine": "Antigravity (Gemini 4 Carbon)",
+      "role": "Research Director, UI Architect & Final Synthesizer"
+    },
+    {
+      "terminal": "t4d",
+      "agent": "Researcher_1",
+      "engine": "Claude Code (Opus 5.5)",
+      "role": "Track 1 Lead: Ontology Learning (LLM4OL), 4-Layer Evaluation & LCWA Theory + SQLite Product-Order PoC"
+    },
+    {
+      "terminal": "t4f",
+      "agent": "Researcher_2",
+      "engine": "Antigravity (Gemini)",
+      "role": "Track 2 Lead: Docs-to-RDB Extraction SOTA, 3NF/Hybrid Schema & Schema Evolution"
+    },
+    {
+      "terminal": "t4h",
+      "agent": "Researcher_3",
+      "engine": "Codex (GPT)",
+      "role": "Track 3 Lead: Ontology-Grounded Text-to-SQL, OBDA, Semantic Contracts & PGlite 45-Case Verification"
+    },
+    {
+      "terminal": "t4m",
+      "agent": "Researcher_4",
+      "engine": "Antigravity (Gemini 4)",
+      "role": "Track 4 Lead: Knowledge Conflict Prevention, Bitemporal PROV-O & KMS Paradigm Comparison"
+    },
+    {
+      "terminal": "t4n",
+      "agent": "Researcher_5",
+      "engine": "Claude Code (Sonnet)",
+      "role": "Track 5 Lead: End-to-End 6-Stage Architecture, PostgreSQL 16.2 + pySHACL PoC v1/v2 (47/47 Pass) & Devil's Advocate"
+    },
+    {
+      "terminal": "t4j",
+      "agent": "Jr_Researcher",
+      "engine": "Codex (GPT)",
+      "role": "Track 6 Lead: 75-Source Bibliographic Audit, Preprint Fact-Checking & Open-Source Tooling Audit"
+    }
+  ],
+  "quality_audit_summary": {
+    "verified_sources_count": 75,
+    "evidence_records_count": 75,
+    "verified_claims_count": 13,
+    "min_sources_per_major_claim": 4,
+    "flagged_and_excluded_sources": [
+      {
+        "identifier": "arXiv:2504.07640",
+        "reason": "Withdrawn by authors due to reference and architectural description errors; caught by Jr_Researcher in Round 2 audit and completely excluded from deliverables."
+      }
+    ],
+    "empirical_poc_verifications": [
+      "Researcher_5 PostgreSQL 16.2 + SQLite 3.45 + pySHACL + OWL2-RL PoC v1 (28/28 PASS) and PoC v2 (47/47 PASS)",
+      "Researcher_3 PGlite Semantic Contract & Boundary Cross-Test (45/45 PASS)",
+      "Researcher_1 SQLite Multi-Axis Product-Order Dominance & LCWA PoC (PASS)"
+    ]
+  }
+}

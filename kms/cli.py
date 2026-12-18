@@ -43,9 +43,9 @@ def _run_stage(conn, stage: str, fn):
 def cmd_build(args) -> None:
     from .store.db import connect, save_tbox
     from .ingest.pipeline import ingest_all
-    from .ontology.tbox import induce_tbox
-    from .extract.extractor import extract_chunk
-    from .extract.canonical import canonicalize
+    from .versions import load
+    V = load(args.ver)
+    induce_tbox, extract_chunk, canonicalize = V.induce_tbox, V.extract_chunk, V.canonicalize
     from .store.gatekeeper import ingest_claim, ingest_coverage
     from .store.closure import rebuild_closure
     from .store.views import build_semantic_views
@@ -53,7 +53,7 @@ def cmd_build(args) -> None:
 
     s = get_settings()
     s.out_dir.mkdir(parents=True, exist_ok=True)
-    _log("config", f"provider={s.provider} model={s.model} pdf_dir={s.pdf_dir} db={s.db_path}")
+    _log("config", f"version={args.ver} provider={s.provider} model={s.model} pdf_dir={s.pdf_dir} db={s.db_path}")
     conn = connect(s.db_path, reset=args.reset)
 
     _run_stage(conn, "1.ingest", lambda: ingest_all(s.pdf_dir, conn, ocr=not args.no_ocr))
@@ -171,8 +171,9 @@ def _load_json(p: Path):
 
 def cmd_ask(args) -> None:
     from .store.db import connect
-    from .query.router import answer
+    from .versions import load
 
+    answer = load(args.ver).answer
     s = get_settings()
     conn = connect(s.db_path)
     a = answer(conn, args.question)
@@ -185,14 +186,26 @@ def cmd_ask(args) -> None:
 
 def cmd_eval(_args) -> None:
     from .store.db import connect
-    from .query.router import answer
     from .eval.run import run_eval
+    from .versions import load
+
+    answer = load(_args.ver).answer
 
     s = get_settings()
     conn = connect(s.db_path)
     res = run_eval(conn, lambda q: answer(conn, q), use_llm=not get_settings().provider == "offline")
     print(json.dumps({k: v for k, v in res.items() if k != "items"}, ensure_ascii=False, indent=2, default=str))
     cmd_viz(None)
+
+
+def _select_version_outdir(ver: str) -> None:
+    """Each version builds into its own out/<ver>/ unless KMS_OUT_DIR is set explicitly."""
+    import os
+
+    from .config import REPO_ROOT
+
+    if not (os.environ.get("KMS_OUT_DIR") or "").strip():
+        os.environ["KMS_OUT_DIR"] = str(REPO_ROOT / "out" / ver)
 
 
 def main(argv=None) -> None:
@@ -206,7 +219,10 @@ def main(argv=None) -> None:
     a.add_argument("question")
     sub.add_parser("eval")
     sub.add_parser("viz")
+    for sp in sub.choices.values():
+        sp.add_argument("--ver", choices=["v1", "v2"], default="v1", help="pipeline version (output: out/<ver>/)")
     args = ap.parse_args(argv)
+    _select_version_outdir(args.ver)
     {"build": cmd_build, "ask": cmd_ask, "eval": cmd_eval, "viz": cmd_viz}[args.cmd](args)
 
 
