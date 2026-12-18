@@ -71,15 +71,25 @@ def cmd_build(args) -> None:
     def _extract():
         rows = conn.execute("SELECT chunk_id, doc_id, page, seq, kind, section_path, text, char_start, char_end, source "
                             "FROM chunk ORDER BY doc_id, page, seq").fetchall()
-        if args.limit_chunks:
-            rows = rows[: args.limit_chunks]
-        results = []
-        for i, r in enumerate(rows):
-            ch = Chunk(chunk_id=r[0], doc_id=r[1], page=r[2], seq=r[3], kind=r[4], section_path=json.loads(r[5] or "[]"),
-                       text=r[6], char_start=r[7], char_end=r[8], source=r[9])
-            results.append(extract_chunk(ch, holder["tbox"]))
-            if (i + 1) % 25 == 0:
-                _log("3.extract", f"{i+1}/{len(rows)} chunks")
+        if args.limit_chunks:  # trial run: even sample of body chunks across all documents
+            body = [r for r in rows if r[4] != "heading"]
+            step = max(1, len(body) // args.limit_chunks)
+            rows = body[::step][: args.limit_chunks]
+        from concurrent.futures import ThreadPoolExecutor
+
+        chunks = [Chunk(chunk_id=r[0], doc_id=r[1], page=r[2], seq=r[3], kind=r[4], section_path=json.loads(r[5] or "[]"),
+                        text=r[6], char_start=r[7], char_end=r[8], source=r[9]) for r in rows]
+        llm, done = get_llm(), [0]
+
+        def one(ch):
+            res = extract_chunk(ch, holder["tbox"])
+            done[0] += 1
+            if done[0] % 50 == 0:
+                _log("3.extract", f"{done[0]}/{len(chunks)} chunks (api calls {llm.calls}, cache hits {llm.cache_hits})")
+            return res
+
+        with ThreadPoolExecutor(max_workers=llm.concurrency) as ex:
+            results = list(ex.map(one, chunks))  # map keeps chunk order -> deterministic gatekeeper routing
         holder["results"] = results
         return {"chunks": len(rows), "candidates": sum(len(x.claims) for x in results),
                 "coverage": sum(len(x.coverage) for x in results)}

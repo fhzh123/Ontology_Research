@@ -16,7 +16,9 @@ from __future__ import annotations
 import base64
 import hashlib
 import json
+import os
 import re
+import threading
 from pathlib import Path
 from typing import Type, TypeVar
 
@@ -36,8 +38,10 @@ class LLMClient:
         self.s = settings or get_settings()
         self.s.cache_dir.mkdir(parents=True, exist_ok=True)
         self._client = None
+        self._lock = threading.Lock()
         self.calls = 0
         self.cache_hits = 0
+        self.concurrency = int(os.getenv("KMS_CONCURRENCY") or 8)
 
     # ───────── public ─────────
     @property
@@ -87,15 +91,25 @@ class LLMClient:
     def _cached(self, key: str, fn) -> str:
         p = self._cache_path(key)
         if p.exists():
-            self.cache_hits += 1
+            with self._lock:
+                self.cache_hits += 1
             return json.loads(p.read_text())["out"]
         if self.offline:
             raise OfflineCacheMiss(key)
         out = fn()
-        self.calls += 1
+        with self._lock:
+            self.calls += 1
         p.parent.mkdir(parents=True, exist_ok=True)
-        p.write_text(json.dumps({"out": out}, ensure_ascii=False))
+        tmp = p.with_suffix(f".{threading.get_ident()}.tmp")  # atomic: parallel writers never leave half files
+        tmp.write_text(json.dumps({"out": out}, ensure_ascii=False))
+        tmp.replace(p)
         return out
+
+    def _sdk(self, factory):
+        with self._lock:
+            if self._client is None:
+                self._client = factory()
+            return self._client
 
     def _txt(self, t: str) -> dict:
         return {"type": "text", "text": t}
@@ -108,25 +122,27 @@ class LLMClient:
         if self.s.provider == "anthropic":
             import anthropic
 
-            self._client = self._client or anthropic.Anthropic()
+            client = self._sdk(lambda: anthropic.Anthropic(max_retries=6))
             content = [
                 {"type": "text", "text": p["text"]} if p["type"] == "text" else
                 {"type": "image", "source": {"type": "base64", "media_type": "image/png", "data": p["png_b64"]}}
                 for p in parts
             ]
-            r = self._client.messages.create(model=model, max_tokens=max_tokens, system=system,
+            # system prompt (instructions + TBox + JSON schema) is identical across calls -> prompt cache
+            sys_blocks = [{"type": "text", "text": system, "cache_control": {"type": "ephemeral"}}]
+            r = client.messages.create(model=model, max_tokens=max_tokens, system=sys_blocks,
                                              messages=[{"role": "user", "content": content}])
             return "".join(b.text for b in r.content if getattr(b, "type", "") == "text")
         if self.s.provider == "openai":
             import openai
 
-            self._client = self._client or openai.OpenAI()
+            client = self._sdk(lambda: openai.OpenAI(max_retries=6))
             content = [
                 {"type": "text", "text": p["text"]} if p["type"] == "text" else
                 {"type": "image_url", "image_url": {"url": f"data:image/png;base64,{p['png_b64']}"}}
                 for p in parts
             ]
-            r = self._client.chat.completions.create(model=model, max_completion_tokens=max_tokens,
+            r = client.chat.completions.create(model=model, max_completion_tokens=max_tokens,
                                                      messages=[{"role": "system", "content": system},
                                                                {"role": "user", "content": content}])
             return r.choices[0].message.content or ""

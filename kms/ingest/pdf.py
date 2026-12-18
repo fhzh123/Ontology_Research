@@ -115,6 +115,31 @@ def _scan(page, ocr):
     return ""
 
 
+def _is_scan(page) -> bool:
+    return len("".join(page.get_text().split())) < 80 and bool(page.get_image_info())
+
+
+def _prefetch_ocr(pdf) -> None:
+    """Render scan pages (sequentially: pymupdf is not thread-safe), OCR them in parallel.
+    Results land in the LLM cache, so the ordered pass below reads them back for free."""
+    llm = get_llm()
+    if getattr(llm, "offline", True):  # test doubles / offline: skip prefetch, ordered pass handles it
+        return
+    pngs = [page.get_pixmap(dpi=150, alpha=False).tobytes("png") for page in pdf if _is_scan(page)]
+    if len(pngs) < 2:
+        return
+
+    def one(png):
+        try:
+            llm.ocr_image(png, hint="표는 마크다운 표로")
+        except Exception:  # the ordered pass retries and records needs_ocr
+            pass
+
+    from concurrent.futures import ThreadPoolExecutor
+    with ThreadPoolExecutor(max_workers=getattr(llm, "concurrency", 8)) as ex:
+        list(ex.map(one, pngs))
+
+
 def read_pdf(path: Path, ocr=False) -> Parsed:
     path = Path(path).resolve()
     doc_id, title = identify(path)
@@ -125,9 +150,11 @@ def read_pdf(path: Path, ocr=False) -> Parsed:
         doc = Document(doc_id=doc_id, title=title, filename=path.name, path=str(path),
                        doc_type=doc_type, topic=topic or None, page_count=len(pdf),
                        sha256=sha256(path.read_bytes()).hexdigest())
+        if ocr:
+            _prefetch_ocr(pdf)
         for number, page in enumerate(pdf, 1):
             raw = page.get_text()
-            if len("".join(raw.split())) < 80 and page.get_image_info():
+            if _is_scan(page):
                 result = _scan(page, ocr)
                 if not result:
                     needs.append(number)

@@ -57,7 +57,8 @@ def _llm_extract(chunk: Chunk, tbox: TBox, llm) -> ExtractionResult:
 
 def extract_chunk(chunk: Chunk, tbox: TBox) -> ExtractionResult:
     llm = get_llm()
-    if not llm.offline and len(chunk.text.strip()) >= 12:
+    # headings carry no facts on their own; they reach the LLM as section_path context of body chunks
+    if not llm.offline and chunk.kind != "heading" and len(chunk.text.strip()) >= 12:
         try:
             return _llm_extract(chunk, tbox, llm)
         except (OfflineCacheMiss, ValueError):

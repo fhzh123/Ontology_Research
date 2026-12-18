@@ -44,3 +44,7 @@
 - 알려진 한계: offline에선 UNKNOWN 판별 불가(LLM judge 필요). LLM 호출 경로(_call)는 실제 API로 아직 미검증.
 - E1 충돌 수정 머지: CONFLICT 114→17 (남은 것 상당수는 실제 문서 간 불일치: 해외주식 결제 T+1/T+2, 증거금률, 수수료율). 테스트 56 pass. 보고서 재생성.
 - 상태: offline 기준선 완성. 다음은 API 키 넣고 스모크 → 전체 빌드 (위 '다음 할 일').
+- 키 투입(.env, anthropic 우선). config: 빈 env값(KEY=)을 미설정으로 처리(버그 수정 — 모델명이 ''가 됐음).
+- 속도/비용 개선: 추출·OCR 병렬(KMS_CONCURRENCY 기본 8), 헤딩 청크는 LLM 제외, Anthropic 프롬프트 캐싱(실측 cache_read 2,919토큰 확인).
+- 시험 빌드(--limit-chunks 30, 문서 전체 고르게 샘플) 성공: OCR 35쪽 전부, TBox 26→60 클래스, 후보 120 → 저장 117, 기각 5. ask T3/T2 정상 답변.
+- 다음: `python -m kms.cli build --reset` 전체(추출 ~470회 남음, 예상 ~10분/$3–6) → eval → docs/build_report.py
