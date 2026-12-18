@@ -1,0 +1,88 @@
+{
+  "kind": "qa",
+  "note": "스키마 샘플. 값은 가짜입니다.",
+  "latency_mode": "cold",
+  "sla_ms": 3000,
+  "judge_model": "claude-sonnet-5-5",
+  "systems": {
+    "v1": {
+      "db": "out/v1_full/kms.db",
+      "n": 1,
+      "limit": null,
+      "latency": {
+        "n": 1,
+        "p50_ms": 1800.0,
+        "p95_ms": 1800.0,
+        "within_3s": 1,
+        "within_3s_rate": 1.0,
+        "sla_ms": 3000.0
+      },
+      "llm_calls": {"total": 2, "mean": 2.0, "missing": 0},
+      "rule": {
+        "passed": 0,
+        "pass_rate": 0.0,
+        "must_contain_rate": 0.5,
+        "citation_accuracy": 1.0,
+        "unknown_accuracy": null,
+        "positive_accuracy": 0.0
+      },
+      "llm": {
+        "used": true,
+        "model": "claude-sonnet-5-5",
+        "graded": 1,
+        "passed": 1,
+        "pass_rate": 1.0,
+        "agreed_with_rule": 0
+      },
+      "by_type": {
+        "lookup": {
+          "n": 1,
+          "rule_passed": 0,
+          "rule_pass_rate": 0.0,
+          "llm_correct": 1,
+          "llm_accuracy": 1.0,
+          "p50_ms": 1800.0,
+          "within_3s_rate": 1.0
+        },
+        "time": {"n": 0, "rule_passed": 0, "rule_pass_rate": 0.0, "llm_correct": 0, "llm_accuracy": null, "p50_ms": null, "within_3s_rate": null},
+        "numeric": {"n": 0, "rule_passed": 0, "rule_pass_rate": 0.0, "llm_correct": 0, "llm_accuracy": null, "p50_ms": null, "within_3s_rate": null},
+        "procedure": {"n": 0, "rule_passed": 0, "rule_pass_rate": 0.0, "llm_correct": 0, "llm_accuracy": null, "p50_ms": null, "within_3s_rate": null},
+        "negative": {"n": 0, "rule_passed": 0, "rule_pass_rate": 0.0, "llm_correct": 0, "llm_accuracy": null, "p50_ms": null, "within_3s_rate": null},
+        "compare": {"n": 0, "rule_passed": 0, "rule_pass_rate": 0.0, "llm_correct": 0, "llm_accuracy": null, "p50_ms": null, "within_3s_rate": null},
+        "conflict": {"n": 0, "rule_passed": 0, "rule_pass_rate": 0.0, "llm_correct": 0, "llm_accuracy": null, "p50_ms": null, "within_3s_rate": null},
+        "unknown": {"n": 0, "rule_passed": 0, "rule_pass_rate": 0.0, "llm_correct": 0, "llm_accuracy": null, "p50_ms": null, "within_3s_rate": null}
+      },
+      "items": [
+        {
+          "id": "CQ01",
+          "type": "lookup",
+          "difficulty": "easy",
+          "question": "국내 최초 대체거래소의 거래소명과 오픈일은 무엇인가?",
+          "answer": "넥스트레이드이며 2025년 3월에 열렸다.",
+          "status": "OK",
+          "tier": "T1-facts",
+          "citations": [
+            {
+              "doc_id": "D01",
+              "doc_title": "샘플 문서",
+              "page": 1,
+              "chunk_id": "D01:p001:001",
+              "quote": "거래소명: 넥스트레이드(NXT)",
+              "claim_id": "C1"
+            }
+          ],
+          "latency_ms": 1800.0,
+          "llm_calls": 2,
+          "within_3s": true,
+          "passed": false,
+          "content_ok": false,
+          "must_contain_rate": 0.5,
+          "citation_accuracy": 1.0,
+          "llm_correct": true,
+          "llm_reason": "오픈일을 다른 표현으로 맞혔다.",
+          "error": null
+        }
+      ]
+    }
+  }
+}
