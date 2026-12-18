@@ -120,7 +120,7 @@ def canonicalize(results: list[ExtractionResult], conn: sqlite3.Connection) -> l
                 if _digits(a) != _digits(b):
                     continue
                 ratio = SequenceMatcher(None, a, b).ratio()
-                if ratio >= 0.92 and abs(len(a) - len(b)) <= 1:
+                if ratio >= 0.92 and abs(len(a) - len(b)) == 1 and (a in b or b in a):  # insertion/deletion only; substitutions (장전/장후) never merge
                     merged_into[(cid, b)] = (cid, a)
                 elif ratio >= 0.75 or (a in b or b in a) and min(len(a), len(b)) >= 3:
                     if (cid, b) in groups:

@@ -60,6 +60,7 @@ class Ctx:
     last_label: str | None = None
     prev: list[ClaimCandidate] = field(default_factory=list)
     cur: list[ClaimCandidate] = field(default_factory=list)
+    slots: dict = field(default_factory=dict)
 
 
 # ───────── helpers ─────────
@@ -107,12 +108,40 @@ def _quote(ctx: Ctx, a: int, b: int) -> str | None:
     return q if q and len(q) <= 400 else None
 
 
+_FUNCTIONAL = {"startTime", "endTime", "rate", "amount", "limitPct", "marginRate", "thresholdPct", "settlementDays", "stepOrder"}
+# (doc_id, subject, prop, scope) -> {chunk_id: value_key}; keeps same-document rows apart so only
+# cross-document disagreements reach the gatekeeper as CONFLICT.
+_DOC_SLOTS: dict[tuple, dict[str, tuple]] = {}
+
+
+def _disambiguate(ctx: Ctx, subj, prop: str, scope: str, vkey: tuple) -> str:
+    """Within one document, a functional slot may hold only one value; a different value from another
+    table row/page means a different slot (qualify scope), never a conflict."""
+    base = scope[:30]
+    chunk = ctx.chunk
+    for n in range(0, 40):
+        sc = base if n == 0 else f"{base}#{chunk.page}.{chunk.seq}" + (f".{n}" if n > 1 else "")
+        local = ctx.slots.get((subj, prop, sc))
+        if local is not None and local != vkey:
+            continue
+        reg = _DOC_SLOTS.setdefault((chunk.doc_id, subj, prop, sc), {})
+        other = [v for cid, v in reg.items() if cid != chunk.chunk_id]
+        if other and any(v != vkey for v in other) and n == 0:
+            continue
+        reg[chunk.chunk_id] = vkey
+        ctx.slots[(subj, prop, sc)] = vkey
+        return sc
+    return scope
+
+
 def add(ctx: Ctx, subj: tuple[str, str], prop: str, a: int, b: int, *, obj: tuple[str, str] | None = None,
         text: str | None = None, num: float | None = None, unit: str | None = None, scope: str = "",
         cond: str | None = None, conf: float = 0.6):
     q = _quote(ctx, a, b)
     if not q or not subj[1]:
         return None
+    if prop in _FUNCTIONAL and obj is None:
+        scope = _disambiguate(ctx, subj, prop, scope, (text, num))
     key = (subj, prop, obj, text, num, scope, q)
     if key in ctx.seen:
         return None
