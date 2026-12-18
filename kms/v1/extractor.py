@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import re
 
-from kms.extract.rules import extract_by_rules
+from kms.v1.rules import extract_by_rules
 from kms.llm import OfflineCacheMiss, get_llm
 from kms.models import Chunk, ExtractionResult, TBox
 
