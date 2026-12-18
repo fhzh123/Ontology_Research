@@ -100,11 +100,12 @@ footer{padding:40px 0 60px;color:var(--faint);font-size:var(--fs-0);border-top:1
 <div class="hero">
   <h1>문서 한 줄이 출처 달린 답변이 되기까지</h1>
   <p class="lede">교육자료와 업무매뉴얼 PDF 10종을 온톨로지와 관계형 DB로 옮기고, 질문에는 원문 위치를 인용해 답합니다. 아래는 이번 빌드에서 실제로 저장된 사실 하나가 지나온 경로입니다.</p>
-  <ol class="trace"><li class="hop"><span class="hop-k">PDF 원문</span><span class="hop-m">D03 · p.32</span><span class="hop-v">“• 오프라인(전화주문) : 0.5%”</span></li><li class="hop"><span class="hop-k">청크 · 스팬</span><span class="hop-m">D03:p032:004</span><span class="hop-v">문자 오프셋 [32639, 32658)</span></li><li class="hop"><span class="hop-k">후보 클레임</span><span class="hop-m">LLM 구조화 추출</span><span class="hop-v">미국 수수료 · 요율(%)</span></li><li class="hop"><span class="hop-k">게이트키퍼</span><span class="hop-m">라우팅 NEW</span><span class="hop-v">인용 왕복 검증 통과</span></li><li class="hop"><span class="hop-k">RDB 행</span><span class="hop-m">Ce479f982d4</span><span class="hop-v">claim + claim_provenance</span></li><li class="hop"><span class="hop-k">답변</span><span class="hop-m">T1 온톨로지 사실</span><span class="hop-v">0.5% [출처 인용]</span></li></ol>
+  <ol class="trace"><li class="hop"><span class="hop-k">PDF 원문</span><span class="hop-m">D03 · p.32</span><span class="hop-v">“• 오프라인(전화주문) : 0.5%”</span></li><li class="hop"><span class="hop-k">청크 · 스팬</span><span class="hop-m">D03:p032:004</span><span class="hop-v">문자 오프셋 [32639, 32658)</span></li><li class="hop"><span class="hop-k">후보 클레임</span><span class="hop-m">규칙 추출</span><span class="hop-v">미국 수수료 · 요율(%)</span></li><li class="hop"><span class="hop-k">게이트키퍼</span><span class="hop-m">라우팅 NEW</span><span class="hop-v">인용 왕복 검증 통과</span></li><li class="hop"><span class="hop-k">RDB 행</span><span class="hop-m">Ce479f982d4</span><span class="hop-v">claim + claim_provenance</span></li><li class="hop"><span class="hop-k">답변</span><span class="hop-m">T1 온톨로지 사실</span><span class="hop-v">0.5% [출처 인용]</span></li></ol>
 </div>
 
 <section id="numbers">
   <h2>이번 빌드에서 만든 것</h2>
+  <p class="intro">빌드 모드: <b>offline (규칙 기반 추출, LLM 미사용)</b>. 추출기별 출처 수: part_of 336, rule 2,924. API 키 없이 돌린 빌드는 규칙 기반 기준선이며, 키를 넣고 다시 빌드하면 LLM 추출·OCR·답변 합성이 켜집니다.</p>
   <p class="intro">빨간 숫자는 검증을 통과해 저장된 것, 파란 숫자는 걸러진 것, 노란 숫자는 사람이 확인해야 하는 것입니다.</p>
   <dl class="ledger">
     <div><dt>문서</dt><dd>10<small>178쪽</small></dd></div>

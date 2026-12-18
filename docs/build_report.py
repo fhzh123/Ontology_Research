@@ -67,11 +67,19 @@ def collect(db: Path) -> dict:
                   left join entity o on o.entity_id=cl.object_id
                   join claim_provenance pv on pv.claim_id=cl.claim_id and pv.role='PRIMARY'
                   join chunk k on k.chunk_id=pv.chunk_id
-                  where cl.value_text is not null and cl.status='ACTIVE'
+                  where cl.value_text is not null and cl.status='ACTIVE' and length(cl.value_text)<=12
+                    and length(pv.quote) between 12 and 90
                   order by cl.independent_sources desc, length(pv.quote) limit 1""")
     if ex:
         d["example"] = dict(zip(["subj", "prop", "val", "unit", "scope", "claim_id", "route", "doc_id", "page", "quote",
                                  "s", "e", "chunk_id"], ex[0]))
+    from_runs = qa(c, "select count(*) from pipeline_run")
+    import os
+    sys.path.insert(0, str(ROOT))
+    from kms.config import get_settings
+    st = get_settings()
+    d["mode"] = f"{st.provider} · {st.model}" if st.provider != "offline" else "offline (규칙 기반 추출, LLM 미사용)"
+    d["extractors"] = dict(qa(c, "select coalesce(extractor,'?'), count(*) from claim_provenance group by 1"))
     qa_row = qa(c, "select question, tier, answer from qa_log order by qa_id desc limit 1")
     d["qa"] = qa_row[0] if qa_row else None
     evp = ROOT / "out" / "eval" / "eval_result.json"
@@ -98,7 +106,7 @@ def render(d: dict) -> str:
         ("PDF 원문", esc(ex.get("doc_id", "D01")) + f" · p.{esc(ex.get('page', 5))}",
          f"“{esc((ex.get('quote') or '정규시장 매매거래시간은 09:00~15:30')[:90])}”"),
         ("청크 · 스팬", esc(ex.get("chunk_id", "D01:p005:003")), f"문자 오프셋 [{esc(ex.get('s', 1204))}, {esc(ex.get('e', 1231))})"),
-        ("후보 클레임", "LLM 구조화 추출", f"{esc(ex.get('subj', 'KRX 정규시장'))} · {esc(ex.get('prop', '거래시간'))}"),
+        ("후보 클레임", "규칙 추출" if str(d.get("mode","")).startswith("offline") else "LLM 구조화 추출", f"{esc(ex.get('subj', 'KRX 정규시장'))} · {esc(ex.get('prop', '거래시간'))}"),
         ("게이트키퍼", f"라우팅 {esc(ex.get('route', 'CORROBORATION'))}", "인용 왕복 검증 통과"),
         ("RDB 행", esc(ex.get("claim_id", "C3fa91c02d1")), f"claim + claim_provenance"),
         ("답변", "T1 온톨로지 사실", f"{esc(ex_val)} [출처 인용]"),
@@ -140,7 +148,8 @@ def render(d: dict) -> str:
         unresolved=g("unresolved"), claims=g("claims"), prov=g("prov"), verified=g("verified"), multi=g("multi_src"),
         conflicts=g("conflicts"), rejected=g("rejected"), coverage=g("coverage"), route_rows=route_rows, doc_rows=doc_rows,
         runs=runs or "<tr><td colspan=3>아직 빌드 기록이 없습니다. <code>python -m kms.cli build</code>를 실행하세요.</td></tr>",
-        ev_line=ev_line, views=views)
+        ev_line=ev_line, views=views, mode=esc(d.get('mode', '—')),
+        extractors=esc(', '.join(f'{k} {v:,}' for k, v in (d.get('extractors') or {}).items()) or '—'))
     out = TEMPLATE
     for k, v in vals.items():
         out = out.replace("{{" + k + "}}", str(v))

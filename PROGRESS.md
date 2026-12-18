@@ -39,3 +39,6 @@
 1. `.env`에 ANTHROPIC_API_KEY 또는 OPENAI_API_KEY → `python -m kms.cli build --reset` (OCR 35쪽 + LLM 추출; 캐시됨)
 2. `python -m kms.cli eval` → 실패 유형 보고 router 프롬프트/추출 개선
 3. `python docs/build_report.py` → 보고서 숫자 갱신
+- CONFLICT 114건 표본 확인 → 대부분 거짓 충돌(표 행/열 맥락이 subject/scope에 안 들어감). E1에 TASKS/E1_fix_conflicts.md 배정 (진행중).
+- 보고서: 빌드 모드(offline/LLM) 표시, hero 예시를 짧은 값으로. Chrome 확장 미연결로 스크린샷 검증 못함.
+- 알려진 한계: offline에선 UNKNOWN 판별 불가(LLM judge 필요). LLM 호출 경로(_call)는 실제 API로 아직 미검증.

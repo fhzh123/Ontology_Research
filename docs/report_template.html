@@ -105,6 +105,7 @@ footer{padding:40px 0 60px;color:var(--faint);font-size:var(--fs-0);border-top:1
 
 <section id="numbers">
   <h2>이번 빌드에서 만든 것</h2>
+  <p class="intro">빌드 모드: <b>{{mode}}</b>. 추출기별 출처 수: {{extractors}}. API 키 없이 돌린 빌드는 규칙 기반 기준선이며, 키를 넣고 다시 빌드하면 LLM 추출·OCR·답변 합성이 켜집니다.</p>
   <p class="intro">빨간 숫자는 검증을 통과해 저장된 것, 파란 숫자는 걸러진 것, 노란 숫자는 사람이 확인해야 하는 것입니다.</p>
   <dl class="ledger">
     <div><dt>문서</dt><dd>{{docs}}<small>{{pages}}쪽</small></dd></div>
