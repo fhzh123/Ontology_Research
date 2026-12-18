@@ -1,46 +1,79 @@
-# v2: started as a copy of kms/v1 — being rewritten per TASKS/V2_*.md. Do not import kms.v1 from here.
-"""Rule-based offline extractor over E3 chunks (paragraph lines + Markdown table rows).
+# v2: domain-neutral offline rules. Do not import kms.v1 from here.
+"""Offline extractor for any regulation or manual, not a securities corpus.
 
-Every claim's quote is ONE contiguous slice of ``chunk.text`` (never rebuilt from pieces), so the
-gatekeeper's span round-trip check passes by construction. Owner: Engineer_1.
+Kept patterns: clock times, percents, money, durations (일·개월·년·주·시간),
+counts (회·건·차례·번), numbered steps (①, 1.), "항목: 값", and 단/※ caveats
+(also 다만/예외). Dropped: document-id→market map, order-type lists, tax lists.
+
+Class ids are the TASKS/V2_BUILD.md examples until E7 commits ``kms/v2/upper.py``:
+Quantity, Schedule, Procedure, ProcedureStep, Condition.
+``Procedure`` is included because ``hasStep``'s domain is Procedure.
+Neutral "항목: 값" text (no measure and no clock) is a ``description`` on
+Procedure, or on Condition when the value is a restriction.
+
+Every quote is one contiguous slice of ``chunk.text``.
 """
 from __future__ import annotations
 
 import re
 from dataclasses import dataclass, field
 
-from kms.extract.util import clean, entity_id
-from kms.models import Chunk, ClaimCandidate, CoverageCandidate, EntityRef, Evidence, ExtractionResult, TBox
+from kms.extract.util import clean
+from kms.models import Chunk, ClaimCandidate, EntityRef, Evidence, ExtractionResult, TBox
+from kms.v2.canonical import entity_id
 
-# ───────── vocabularies ─────────
-_KRX, _NXT = ("Exchange", "KRX"), ("Exchange", "NXT")
-MARKETS: list[tuple[str, tuple[str, str]]] = [
-    ("넥스트레이드", _NXT), ("NXT", _NXT), ("한국거래소", _KRX), ("KRX", _KRX),
-    ("상해A", ("Market", "상해A")), ("심천A", ("Market", "심천A")), ("상해B", ("Market", "상해B")),
-    ("심천B", ("Market", "심천B")), ("동경", ("Market", "일본")), ("미국", ("Market", "미국")),
-    ("홍콩", ("Market", "홍콩")), ("중국", ("Market", "중국")), ("일본", ("Market", "일본")),
-    ("영국", ("Market", "영국")), ("싱가포르", ("Market", "싱가포르")), ("베트남", ("Market", "베트남")),
-]
-DOC_MARKET = {"D01": _KRX, "D02": _NXT, "D03": ("Market", "해외주식"), "D04": ("Market", "해외주식"),
-              "D05": ("Market", "해외주식"), "D09": ("Market", "해외주식"), "D08": ("Market", "국내주식")}
-LABEL_HEADERS = {"구분", "장구분", "장 구분", "항목", "내용", "상세내용", "Col1"}
-ORDER_TOKENS = ["조건부지정가", "최유리지정가", "최우선지정가", "스톱지정가", "시장가", "지정가", "중간가", "IOC", "FOK"]
-TAX_WORDS = ["증권거래세", "농어촌특별세", "농특세", "인지세", "거래세", "양도소득세", "양도세", "제세금", "세금"]
-SKIP_LINE = re.compile(r"^\s*[*※]?\s*(예시|예\)|예를|ex\.|Q\.|A\.)")
-TIME_RANGE = re.compile(r"(?<![\d:])(\d{1,2}):(\d{2})(?::(\d{2}))?\s*[~∼～]\s*(익일|다음날)?\s*(\d{1,2}):(\d{2})(?::(\d{2}))?(?![\d])")
-PCT = re.compile(r"(\d+(?:\.\d+)?)\s*%")
-MONEY = re.compile(r"(?<![\d.,])(\d{1,3}(?:,\d{3})+|\d+)(\.\d+)?\s*원")
-CCY = re.compile(r"\b(USD|HKD|CNY|JPY)\s*(\d[\d,]*(?:\.\d+)?)")
-TPLUS = re.compile(r"T\s*\+\s*(\d)\s*일?")
-STEP = re.compile(r"^\s*(?:(\d{1,2})\s*[.)]|([①-⑩]))\s*(\S.*)$")
-KV = re.compile(r"^\s*(?:\d+\)\s*|[①-⑩]\s*|[-·•▶▷◆]\s*)?([가-힣A-Za-z()/ ]{2,18}?)\s*[:：]\s*(\S.{1,150})$")
-COND = re.compile(r"^\s*(단[,，\s]|\(단|[※*]\s*\S)")
-AUTH = {"간편인증": "간편인증", "공동인증서": "공동인증서", "공동인증": "공동인증서"}
-CHANNEL = re.compile(r"(HTS|MTS|영업점|영웅문[0-9A-Za-z#]*)")
-PROC_SECTION = re.compile(r"(방법|절차|순서|단계|발급|신청|등록|이용|갱신|재발급|로그인)")
-CIRCLED = "①②③④⑤⑥⑦⑧⑨⑩"
+# Upper-class ids from TASKS/V2_BUILD.md (E7 example names).
+QUANTITY = "Quantity"
+SCHEDULE = "Schedule"
+PROCEDURE = "Procedure"
+STEP = "ProcedureStep"
+CONDITION = "Condition"
+UPPER = {QUANTITY, SCHEDULE, PROCEDURE, STEP, CONDITION}
 
-# the table header of the last table seen per doc → headerless continuation chunks reuse it
+_LABEL_HEADERS = {"구분", "항목", "내용", "상세내용", "상세", "비고", "Col1"}
+_WEAK_KEYS = {"구분", "항목", "내용", "상세내용", "상세"}
+_STOP = {
+    "직원", "근로자", "사원", "임직원", "경우", "기준", "대상", "그리고", "또는",
+    "해당", "모든", "대한", "위해", "위한", "따라", "따른", "관련", "매월", "매년",
+    "매주", "매일", "이번", "저번", "이다", "한다", "있다", "된다", "합니다",
+}
+_FALLBACK = {"pct": "비율", "money": "금액", "duration": "기간", "count": "횟수"}
+_PARTICLES = ("에서", "으로", "부터", "까지", "에게", "은", "는", "을", "를", "의")
+_CONNECTIVES = ("하면서", "합니다", "입니다", "됩니다", "하고", "이며", "이고", "해서", "하여", "한다", "이다", "된다")
+
+_SKIP = re.compile(r"^\s*[※*]?\s*(예시|예\)|예를|ex\.|Q\.|A\.)", re.IGNORECASE)
+_CLOCK = r"(\d{1,2}):(\d{2})(?::(\d{2}))?"
+_RANGE = re.compile(
+    rf"(?<![\d:]){_CLOCK}\s*(?:[~∼～\-–—]|부터)\s*(익일|다음날)?\s*{_CLOCK}(?:\s*까지)?(?![\d])"
+)
+_SINGLE = re.compile(rf"(?<![\d:]){_CLOCK}(?![\d])")
+_PCT = re.compile(r"(?<![\d.,])(\d+(?:\.\d+)?)\s*%")
+_MONEY = re.compile(r"(?<![\d.,])(\d{1,3}(?:,\d{3})+|\d+)(\.\d+)?\s*(만원|억원|천원|원)")
+_DUR = re.compile(r"(?<![\d:.,])(\d+(?:\.\d+)?)\s*(개월|년|일|주|시간)")
+_COUNT = re.compile(r"(?<![\d.,])(\d+(?:\.\d+)?)\s*(차례|회차|회|건|번)")
+_STEP = re.compile(r"^\s*(?:(\d{1,2})\s*[.)]|([①②③④⑤⑥⑦⑧⑨⑩]))\s*(\S.*)$")
+_CIRCLED = "①②③④⑤⑥⑦⑧⑨⑩"
+_KV = re.compile(
+    r"^\s*(?:\d{1,2}\s*[.)]\s*|[①②③④⑤⑥⑦⑧⑨⑩]\s*|[-·•]\s*)?"
+    r"([A-Za-z가-힣][A-Za-z가-힣0-9()/ ]{0,16}?)\s*[:：]\s*(\S.{0,150})$"
+)
+_CAVEAT_LINE = re.compile(r"^\s*(?:※\s*|(?:다만|단|예외)\s*[,，:：]\s*|(?:다만|단|예외)\s+)\S")
+_CAVEAT_INLINE = re.compile(r"※|(?:다만|단|예외)\s*[,，:：]")
+_THRESH = re.compile(
+    r"([A-Za-z가-힣]{1,12}\s+)?"
+    r"(\d+(?:\.\d+)?)\s*"
+    r"(?:개월|만원|억원|천원|년|일|주|시간|차례|회차|회|건|번|%|원)"
+    r"(?:간|동안)?"
+    r"\s*(이상|이하|초과|미만|이내)"
+)
+_RESTRICT = re.compile(r"제외|예외|불가|한정|조건|자격|이상|이하|미만|초과|이내|단,|※")
+_DATE_DAY = re.compile(r"\d+\s*월\s*$")
+_END_HINT = re.compile(r"종료|마감|끝|까지")
+
+_FUNCTIONAL = {"value", "startTime", "endTime", "stepOrder"}
+# (doc_id, subject, prop, scope) -> {chunk_id: value_key}. Same-document rows with
+# different values get distinct scopes so they are not false conflicts.
+_DOC_SLOTS: dict[tuple, dict[str, tuple]] = {}
 _HEADER_MEMORY: dict[str, list[str]] = {}
 
 
@@ -55,70 +88,112 @@ class Seg:
 class Ctx:
     chunk: Chunk
     claims: list[ClaimCandidate] = field(default_factory=list)
-    coverage: list[CoverageCandidate] = field(default_factory=list)
     part_of: list[tuple[str, str]] = field(default_factory=list)
     seen: set = field(default_factory=set)
-    last_label: str | None = None
     prev: list[ClaimCandidate] = field(default_factory=list)
     cur: list[ClaimCandidate] = field(default_factory=list)
     slots: dict = field(default_factory=dict)
 
 
-# ───────── helpers ─────────
-def _market_in(text: str):
-    for kw, m in MARKETS:
-        if kw in text:
-            return m
-    return None
+def _num(raw: str) -> float:
+    return float(raw.replace(",", ""))
 
 
-def market_for(ctx: Ctx, *texts: str, col_market=None):
-    if col_market:
-        return col_market
-    for t in texts:
-        m = t and _market_in(t)
-        if m:
-            return m
-    for s in reversed(ctx.chunk.section_path):
-        m = _market_in(s)
-        if m:
-            return m
-    return DOC_MARKET.get(ctx.chunk.doc_id)
+def _nums(s: str) -> set[float]:
+    return {float(m.replace(",", "")) for m in re.findall(r"\d[\d,]*(?:\.\d+)?", s)}
+
+
+def _clock_ok(h: str, m: str, s: str | None) -> bool:
+    if not (0 <= int(h) <= 23 and 0 <= int(m) <= 59):
+        return False
+    return s is None or 0 <= int(s) <= 59
 
 
 def _norm_time(h: str, m: str, s: str | None) -> str:
-    return f"{int(h):02d}:{m}" + (f":{s}" if s else "")
+    out = f"{int(h):02d}:{m}"
+    return out + (f":{s}" if s else "")
 
 
-def _session_class(label: str) -> str:
-    if re.search(r"프리마켓|애프터|시간외|장전|장후", label):
-        return "ExtendedHoursSession"
-    if re.search(r"동시호가|단일가", label):
-        return "AuctionSession"
-    if re.search(r"정규|메인|오전장|오후장|실시간", label):
-        return "RegularSession"
-    return "TradingSession"
+def _strip_particle(word: str) -> str:
+    for p in _PARTICLES:
+        if word.endswith(p) and len(word) - len(p) >= 2:
+            word = word[: -len(p)]
+            break
+    for p in _CONNECTIVES:
+        if word.endswith(p) and len(word) - len(p) >= 2:
+            word = word[: -len(p)]
+            break
+    return word
 
 
-def _num(s: str) -> float:
-    return float(s.replace(",", ""))
+def _head_label(prefix: str) -> str:
+    prefix = clean(prefix)
+    prefix = re.sub(r"[\s:：|/]+$", "", prefix)[-40:]
+    for _ in range(4):
+        m = re.search(r"([A-Za-z가-힣][A-Za-z가-힣0-9]{0,20})$", prefix)
+        if not m:
+            return ""
+        word = _strip_particle(m.group(1))
+        if len(word) >= 2 and word not in _STOP and not any(ch.isdigit() for ch in word):
+            return word[:24]
+        prefix = prefix[: m.start()].rstrip(" :：,/")
+    return ""
+
+
+def _phrase(s: str) -> str:
+    """Whitespace-normalised surface text. Keeps 단/※ (clean() would drop ※)."""
+    return re.sub(r"\s+", " ", s).strip()
+
+
+def _kv_parts(text: str) -> tuple[str, str] | None:
+    m = _KV.match(text)
+    if not m or re.search(r"\d", m.group(1)):
+        return None
+    key, val = clean(m.group(1)), clean(m.group(2))
+    if len(key) < 2 or not val or key in _WEAK_KEYS:
+        return None
+    return key[:30], val[:150]
+
+
+def _sched_label(seg: Seg, m: re.Match, key: str, row_label: str, section: str) -> str:
+    row = clean(row_label)[:24]
+    if row in _LABEL_HEADERS:
+        row = ""
+    return (
+        key
+        or _head_label(seg.text[: m.start()])
+        or _head_label(seg.text[m.end(): m.end() + 24])
+        or row
+        or section
+        or "시간"
+    )
+
+
+def _section_label(ctx: Ctx) -> str:
+    if not ctx.chunk.section_path:
+        return ""
+    lab = clean(ctx.chunk.section_path[-1])
+    lab = re.sub(r"^(?:\d{1,2}\s*[.)]|[①-⑩])\s*", "", lab)
+    return lab[:30]
+
+
+def _kv_key(text: str) -> str:
+    parts = _kv_parts(text)
+    return parts[0] if parts else ""
 
 
 def _quote(ctx: Ctx, a: int, b: int) -> str | None:
-    q = ctx.chunk.text[a:b].strip()
-    return q if q and len(q) <= 400 else None
+    text = ctx.chunk.text
+    a = max(0, min(a, len(text)))
+    b = max(a, min(b, len(text)))
+    q = text[a:b].strip()
+    if not q or len(q) > 400 or q not in text:
+        return None
+    return q
 
 
-_FUNCTIONAL = {"startTime", "endTime", "rate", "amount", "limitPct", "marginRate", "thresholdPct", "settlementDays", "stepOrder"}
-# (doc_id, subject, prop, scope) -> {chunk_id: value_key}; keeps same-document rows apart so only
-# cross-document disagreements reach the gatekeeper as CONFLICT.
-_DOC_SLOTS: dict[tuple, dict[str, tuple]] = {}
-
-
-def _disambiguate(ctx: Ctx, subj, prop: str, scope: str, vkey: tuple) -> str:
-    """Within one document, a functional slot may hold only one value; a different value from another
-    table row/page means a different slot (qualify scope), never a conflict."""
-    base = scope[:30]
+def _disambiguate(ctx: Ctx, subj: tuple[str, str], prop: str, scope: str, vkey: tuple) -> str:
+    base = (scope or "")[:30]
     chunk = ctx.chunk
     for n in range(0, 40):
         sc = base if n == 0 else f"{base}#{chunk.page}.{chunk.seq}" + (f".{n}" if n > 1 else "")
@@ -141,9 +216,15 @@ def add(ctx: Ctx, subj: tuple[str, str], prop: str, a: int, b: int, *, obj: tupl
     q = _quote(ctx, a, b)
     if not q or not subj[1]:
         return None
+    if text:
+        # A truncated literal must not introduce a number the quote does not contain.
+        if not _nums(text) <= _nums(q):
+            text = q if len(q) <= 150 else None
+            if text is None or not _nums(text) <= _nums(q):
+                return None
     if prop in _FUNCTIONAL and obj is None:
-        scope = _disambiguate(ctx, subj, prop, scope, (text, num))
-    key = (subj, prop, obj, text, num, scope, q)
+        scope = _disambiguate(ctx, subj, prop, scope, (text, num, unit))
+    key = (subj, prop, obj, text, num, unit, scope, q)
     if key in ctx.seen:
         return None
     ctx.seen.add(key)
@@ -157,230 +238,196 @@ def add(ctx: Ctx, subj: tuple[str, str], prop: str, a: int, b: int, *, obj: tupl
     return c
 
 
-def link(ctx: Ctx, market, prop: str, obj, a: int, b: int):
-    if market:
-        add(ctx, market, prop, a, b, obj=obj, conf=0.55)
+def _widen(seg: Seg, start: int, end: int, label: str) -> tuple[int, int]:
+    """Include an adjacent label word so the citation still names the item."""
+    tight = start
+    if label and label in seg.text[:start]:
+        i = seg.text.rfind(label, 0, start)
+        if i >= 0 and start - i <= 24:
+            start = i
+    if end - start > 300:
+        start = tight
+    return seg.start + start, seg.start + end
 
 
 # ───────── segment rules ─────────
-def _time_rules(ctx: Ctx, seg: Seg, market, row_label: str, label_start: int | None, scope: str) -> bool:
-    hits = list(TIME_RANGE.finditer(seg.text))
-    if not hits:
+def _time_rules(ctx: Ctx, seg: Seg, row_label: str, scope: str) -> bool:
+    ranges = [m for m in _RANGE.finditer(seg.text) if _clock_ok(m[1], m[2], m[3]) and _clock_ok(m[5], m[6], m[7])]
+    occupied = [(m.start(), m.end()) for m in ranges]
+    singles = []
+    for m in _SINGLE.finditer(seg.text):
+        if not _clock_ok(m[1], m[2], m[3]):
+            continue
+        if any(not (m.end() <= a or m.start() >= b) for a, b in occupied):
+            continue
+        singles.append(m)
+    if not ranges and not singles:
         return False
-    scope = scope if "시간" in scope else ""
+    key = _kv_key(seg.text)
+    section = _section_label(ctx)
     done = False
-    for m in hits:
-        prefix = seg.text[:m.start()] if m is hits[0] else seg.text[hits[hits.index(m) - 1].end():m.start()]
-        label = clean(re.sub(r"[(\[]\s*$", "", prefix))
-        label = re.sub(r"[\d:~]+$", "", label).strip()
-        rest = seg.text[m.end():]
-        action = re.search(r"신규|취소|정정|주문|체결|접수|가능|불가", label + " " + rest[:30])
-        a0 = seg.start + m.start()
-        b0 = seg.start + m.end()
-        if label and len(label) > 18:
-            label = ""
-        if action and not label and ctx.last_label and market:
-            # sub-interval of the previous session: keep as description with the interval as scope
-            sess = (_session_class(ctx.last_label), f"{market[1]} {ctx.last_label}")
-            desc = clean(rest) or clean(prefix)
-            if desc:
-                add(ctx, sess, "description", seg.start, seg.end, text=desc[:120],
-                    scope=f"{_norm_time(m[1], m[2], m[3])}~{_norm_time(m[5], m[6], m[7])}", conf=0.5)
-            done = True
-            continue
-        label = label or row_label or ctx.last_label or clean(ctx.chunk.section_path[-1] if ctx.chunk.section_path else "")[:16]
-        if not label or not market:
-            continue
-        ctx.last_label = label
-        sess = (_session_class(label), f"{market[1]} {label}")
-        qa = label_start if (label_start is not None and not clean(prefix)) else seg.start
-        qa = qa if b0 - qa <= 300 else a0
+    for m in ranges:
+        label = _sched_label(seg, m, key, row_label, section)
+        a, b = _widen(seg, m.start(), m.end(), label if label != "시간" else "")
+        subj = (SCHEDULE, label)
         start, end = _norm_time(m[1], m[2], m[3]), _norm_time(m[5], m[6], m[7])
-        link(ctx, market, "hasSession", sess, qa, b0)
-        add(ctx, sess, "startTime", qa, b0, text=start, scope=scope, conf=0.7)
-        add(ctx, sess, "endTime", qa, b0, text=end, scope=scope, cond="익일" if m[4] else None, conf=0.7)
-        ctx.part_of.append((entity_id(*sess), entity_id(*market)))
-        done = True
-    return done
-
-
-def _classify(text: str, is_pct: bool):
-    """text → (class_id, prop_id, label) for a numeric token, by domain keywords."""
-    if re.search(r"호가단위|틱", text) and not is_pct:
-        return "TickSize", "amount", "호가단위"
-    if re.search(r"가격제한폭|상한가|하한가|상/하한가|가격변동폭", text) and is_pct:
-        return "PriceLimit", "limitPct", "가격제한폭"
-    if re.search(r"수수료", text):
-        return "Fee", ("rate" if is_pct else "amount"), "수수료"
-    for w in TAX_WORDS:
-        if w in text:
-            return "Tax", ("rate" if is_pct else "amount"), w
-    if re.search(r"증거금", text) and is_pct:
-        return "Margin", "marginRate", "증거금"
-    if re.search(r"거래량", text) and is_pct and re.search(r"이하|이상|유지|한도", text):
-        return "Rule", "thresholdPct", "거래량한도"
-    return None
-
-
-_QUAL = ["키워드림", "온라인", "오프라인", "매수", "매도", "최저", "정규장", "시간외", "ETF", "ETN"]
-_LINK_PROP = {"TickSize": "hasTickSize", "PriceLimit": "hasPriceLimit", "Fee": "hasCharge", "Tax": "hasCharge",
-              "Margin": "hasMargin", "Settlement": "hasSettlement"}
-
-
-def _numeric_rules(ctx: Ctx, seg: Seg, market, row_label: str, label_start: int | None, hdr: str) -> bool:
-    if SKIP_LINE.match(seg.text) or not market:
-        return False
-    done = False
-    t = seg.text
-    arrow = max(t.rfind("→"), t.rfind("="))
-    toks = []
-    for m in PCT.finditer(t):
-        toks.append((m.start(), m.end(), "pct", _num(m[1]), "%", m[1]))
-    for m in MONEY.finditer(t):
-        toks.append((m.start(), m.end(), "won", _num(m[1] + (m[2] or "")), "원", m[1] + (m[2] or "")))
-    for m in CCY.finditer(t):
-        toks.append((m.start(), m.end(), "ccy", _num(m[2]), m[1], m[2]))
-    if not toks:
-        # settlement T+N
-        pass
-    toks.sort()
-    if arrow > 0:  # "a → b" / "a = b": keep only the resulting figure
-        after = [x for x in toks if x[0] > arrow]
-        toks = after[:1] or toks[:0]
-    seen_scopes = set()
-    for (s0, e0, kind, val, unit, raw) in toks:
-        is_pct = kind == "pct"
-        window = t[max(0, s0 - 40):e0 + 12]
-        cls = _classify(window, is_pct) or (_classify(t, is_pct) if is_pct else None) or _classify(f"{row_label} {hdr}", is_pct)
-        if not cls:
-            continue
-        if cls[0] == "TickSize" and (re.search(r"[=→]", t) or not re.search(r"호가단위", t[max(0, s0 - 14):s0])
-                                     and not re.search(r"호가단위", f"{row_label} {hdr}")):
-            continue
-        if kind == "won" and cls[0] in ("Fee", "Tax", "TickSize") and re.search(r"이상|미만|초과|이내", t[e0:e0 + 6]) \
-                and cls[0] != "TickSize":
-            continue  # price band bounds, not a charge
-        cid, prop, base = cls
-        label = f"{market[1]} {base}"
-        scope = "/".join(q for q in _QUAL if q in t[max(0, s0 - 30):e0 + 4] or q in row_label)[:30]
-        if cid == "TickSize":
-            band = re.search(r"([\d,]+원\s*이상(?:\s*[~∼]\s*[\d,]+원\s*미만)?)", t)
-            scope = clean(band[1]).replace(" ", "") if band else (clean(row_label) if re.search(r"이상|미만", row_label) else "")
-        if (label, prop, scope) in seen_scopes:
-            continue
-        seen_scopes.add((label, prop, scope))
-        a = label_start if (label_start is not None and not re.search(r"[가-힣]", t[:s0])) else seg.start
-        a = a if seg.start + e0 - a <= 300 else seg.start + s0
-        subj = (cid, label)
-        if add(ctx, subj, prop, a, seg.start + e0, text=raw, num=val, unit=unit, scope=scope, conf=0.65):
-            if cid in _LINK_PROP:
-                link(ctx, market, _LINK_PROP[cid], subj, a, seg.start + e0)
+        overnight = m[4]
+        if add(ctx, subj, "startTime", a, b, text=start, scope=scope, conf=0.7):
             done = True
-    for m in TPLUS.finditer(t):
-        if "결제" in t or "결제" in row_label or "결제" in hdr:
-            subj = ("Settlement", f"{market[1]} 결제")
-            a = label_start if label_start is not None and not re.search(r"[가-힣]", t[:m.start()]) else seg.start
-            if add(ctx, subj, "settlementDays", a, seg.start + m.end(), text=m[0], num=float(m[1]), unit="일", conf=0.65):
-                link(ctx, market, "hasSettlement", subj, a, seg.start + m.end())
-                done = True
-            break
+        if add(ctx, subj, "endTime", a, b, text=end, scope=scope, cond=overnight, conf=0.7):
+            done = True
+    for m in singles:
+        prefix, suffix = seg.text[: m.start()], seg.text[m.end(): m.end() + 12]
+        label = _sched_label(seg, m, key, row_label, section)
+        prop = "endTime" if _END_HINT.search(f"{scope} {prefix[-12:]} {suffix}") else "startTime"
+        a, b = _widen(seg, m.start(), m.end(), label if label != "시간" else "")
+        if add(ctx, (SCHEDULE, label), prop, a, b, text=_norm_time(m[1], m[2], m[3]), scope=scope, conf=0.65):
+            done = True
     return done
 
 
-def _order_rules(ctx: Ctx, text_a: int, text_b: int, market, row_label: str, hdr: str) -> bool:
-    t = ctx.chunk.text[text_a:text_b]
-    if not market or "불가" in t and "가능" not in t:
-        return False
-    if not re.search(r"호가|주문유형|주문 유형|지정가|시장가", row_label + hdr + t[:80]):
-        return False
-    found, rest = [], t
-    for tok in ORDER_TOKENS:  # longest first; consume so '시장가' does not re-match inside '조건부지정가'
-        for _ in re.finditer(re.escape(tok), rest):
-            if tok not in found:
-                found.append(tok)
-        rest = rest.replace(tok, " " * len(tok))
-    if "IOC" in found and "시장가" in found:
-        found.remove("IOC")
-        found[found.index("시장가")] = "시장가"
-        found.append("시장가IOC") if "시장가IOC" in t.replace(" ", "") else None
-    found = [f for f in found]
-    if not found or (len(found) == 1 and not re.search(r"호가유형|주문유형|주문 유형|만\s*가능", row_label + hdr + t)):
-        return False
+def _measures(text: str) -> list[tuple[int, int, str, float, str, str]]:
+    """(start, end, kind, value, unit, raw_number) non-overlapping, left to right."""
+    found: list[tuple[int, int, str, float, str, str]] = []
+    for m in _PCT.finditer(text):
+        found.append((m.start(), m.end(), "pct", _num(m.group(1)), "%", m.group(1)))
+    for m in _MONEY.finditer(text):
+        raw = m.group(1) + (m.group(2) or "")
+        found.append((m.start(), m.end(), "money", _num(raw), m.group(3), raw))
+    for m in _DUR.finditer(text):
+        val = _num(m.group(1))
+        unit = m.group(2)
+        if unit == "년" and val >= 100:
+            continue
+        if unit == "일" and _DATE_DAY.search(text[max(0, m.start() - 8): m.start()]):
+            continue
+        found.append((m.start(), m.end(), "duration", val, unit, m.group(1)))
+    for m in _COUNT.finditer(text):
+        found.append((m.start(), m.end(), "count", _num(m.group(1)), m.group(2), m.group(1)))
+    found.sort(key=lambda t: (t[0], -(t[1] - t[0])))
+    kept: list[tuple[int, int, str, float, str, str]] = []
     for tok in found:
-        add(ctx, market, "allowsOrderType", text_a, text_b, obj=("OrderType", tok), conf=0.6)
-    if re.search(r"만\s*가능", t):
-        q = _quote(ctx, text_a, text_b)
-        if q:
-            ctx.coverage.append(CoverageCandidate(owner=EntityRef(label=market[1], class_id=market[0]),
-                                                  prop_id="allowsOrderType", scope="", is_exhaustive=True,
-                                                  evidence=Evidence(chunk_id=ctx.chunk.chunk_id, quote=q)))
-    return True
+        if any(not (tok[1] <= a or tok[0] >= b) for a, b, *_ in kept):
+            continue
+        kept.append(tok)
+    kept.sort()
+    return kept
 
 
-def _auth_rules(ctx: Ctx, seg: Seg) -> bool:
-    ch = CHANNEL.search(seg.text)
-    am = next((v for k, v in AUTH.items() if k in seg.text), None)
-    if not (ch and am):
+def _quantity_rules(ctx: Ctx, seg: Seg, row_label: str, scope: str) -> bool:
+    if _SKIP.match(seg.text):
         return False
-    chan = ("Channel", ch[1] if not ch[1].startswith("영웅문") else ch[1])
-    ok = add(ctx, chan, "requiresAuth", seg.start, seg.end, obj=("AuthMethod", am), conf=0.55)
-    add(ctx, ("AuthMethod", am), "availableOn", seg.start, seg.end, obj=chan, conf=0.5)
-    return bool(ok)
+    t = seg.text
+    occupied = [(m.start(), m.end()) for m in _RANGE.finditer(t)]
+    toks = [tok for tok in _measures(t) if not any(not (tok[1] <= a or tok[0] >= b) for a, b in occupied)]
+    arrow = max(t.rfind("→"), t.rfind("⇒"))
+    if arrow > 0 and any(s > arrow for s, *_ in toks):
+        toks = [tok for tok in toks if tok[0] > arrow]
+    key = _kv_key(t) if len(toks) == 1 else ""
+    row = clean(row_label)[:24]
+    if row in _LABEL_HEADERS:
+        row = ""
+    done = False
+    for s0, e0, kind, val, unit, raw in toks:
+        label = key or _head_label(t[:s0]) or row or _FALLBACK[kind]
+        a, b = _widen(seg, s0, e0, label if label not in _FALLBACK.values() else "")
+        if add(ctx, (QUANTITY, label), "value", a, b, text=raw, num=val, unit=unit, scope=scope, conf=0.65):
+            done = True
+    return done
 
 
 def _step_rule(ctx: Ctx, seg: Seg) -> bool:
-    m = STEP.match(seg.text)
-    path = ctx.chunk.section_path
-    if not m or not path or not (ctx.chunk.doc_id in ("D06", "D07", "D09", "D10") or PROC_SECTION.search(" ".join(path[-2:]))):
+    if ctx.chunk.kind == "heading" or _CAVEAT_LINE.match(seg.text) or _RANGE.search(seg.text):
         return False
-    if TIME_RANGE.search(seg.text) or len(seg.text) < 6:
+    m = _STEP.match(seg.text)
+    if not m:
         return False
-    n = int(m[1]) if m[1] else CIRCLED.index(m[2]) + 1
-    plabel = re.sub(r"^(\d+[.)]|[①-⑩])\s*", "", clean(path[-1]))[:30]
-    if ctx.chunk.kind == "heading" or clean(seg.text) == clean(path[-1]) or len(clean(m[3])) < 6 or not plabel:
+    body = clean(m.group(3))
+    plabel = _section_label(ctx) or "절차"
+    if len(body) < 6 or body == plabel:
         return False
-    proc = ("Procedure", plabel)
-    step = ("ProcedureStep", f"{proc[1]} {n}단계")
+    n = int(m.group(1)) if m.group(1) else _CIRCLED.index(m.group(2)) + 1
+    proc = (PROCEDURE, plabel)
+    step = (STEP, f"{plabel} {n}단계")
     add(ctx, proc, "hasStep", seg.start, seg.end, obj=step, conf=0.55)
-    if m[1]:  # numeric marker only: the number must literally appear in the quote
+    if m.group(1):
         add(ctx, step, "stepOrder", seg.start, seg.end, num=float(n), text=str(n), conf=0.6)
-    add(ctx, step, "description", seg.start + m.start(3), seg.end, text=clean(m[3])[:150], conf=0.5)
+    body_off = m.start(3)
+    add(ctx, step, "description", seg.start + body_off, seg.end, text=body[:150], conf=0.5)
     ctx.part_of.append((entity_id(*step), entity_id(*proc)))
     return True
 
 
-def _kv_rule(ctx: Ctx, seg: Seg, market, row_label: str = "") -> bool:
-    m = KV.match(seg.text)
-    if not m or SKIP_LINE.match(seg.text) or re.search(r"\d:\d", m[1]):
+def _kv_rule(ctx: Ctx, seg: Seg, scope: str) -> bool:
+    if _SKIP.match(seg.text) or _CAVEAT_LINE.match(seg.text):
         return False
-    key, val = clean(m[1]), clean(m[2])
-    if len(key) < 2 or not val or re.fullmatch(r"[\d:~\s]+", val):
+    parts = _kv_parts(seg.text)
+    if not parts:
         return False
-    if market:
-        subj = market
-    elif ctx.chunk.section_path:
-        subj = ("Term", clean(ctx.chunk.section_path[-1])[:30])
-    else:
-        return False
-    return bool(add(ctx, subj, "description", seg.start, seg.end, text=val[:150], scope=key[:30], conf=0.5))
+    key, val = parts
+    cls = CONDITION if _RESTRICT.search(key + " " + val) else PROCEDURE
+    return bool(add(ctx, (cls, key), "description", seg.start, seg.end, text=val, scope=scope, conf=0.5))
 
 
-def _process_segment(ctx: Ctx, seg: Seg, *, market, row_label="", label_start=None, hdr="", scope="", cell_mode=False):
-    if len(seg.text.strip()) < 3:
+def _field_rule(ctx: Ctx, seg: Seg, row_label: str, scope: str) -> bool:
+    """Table cell whose row label is the item and whose text is the value."""
+    label = clean(row_label)[:30]
+    val = clean(seg.text)
+    if not label or label in _LABEL_HEADERS or not val or len(val) > 80:
+        return False
+    if re.fullmatch(r"[-–—~∼.:：]+", val):
+        return False
+    cls = CONDITION if _RESTRICT.search(val) else PROCEDURE
+    return bool(add(ctx, (cls, label), "description", seg.start, seg.end, text=val[:150], scope=scope, conf=0.45))
+
+
+def _bind_condition(ctx: Ctx, targets: list[ClaimCandidate], phrase: str, a: int, b: int):
+    phrase_c = _phrase(phrase)[:120]
+    if len(phrase_c) < 2:
         return
-    if COND.match(seg.text) and ctx.prev:
-        cond = clean(seg.text)[:200]
-        for c in ctx.prev:
-            if not c.condition_text:
-                c.condition_text = cond
-    done = _time_rules(ctx, seg, market, row_label, label_start, scope)
-    done |= _numeric_rules(ctx, seg, market, row_label, label_start, hdr)
-    if not cell_mode:
-        done |= _order_rules(ctx, seg.start, seg.end, market, row_label, hdr)
-    done |= _auth_rules(ctx, seg)
-    done |= _step_rule(ctx, seg)
-    if not done:
-        _kv_rule(ctx, seg, market, row_label)
+    cond = (CONDITION, phrase_c[:80])
+    add(ctx, cond, "description", a, b, text=phrase_c, conf=0.6)
+    for c in targets:
+        if c.subject.class_id == CONDITION or c.prop_id in {"hasCondition", "hasQuantity"}:
+            continue
+        if not c.condition_text:
+            c.condition_text = phrase_c[:200]
+        subj = (c.subject.class_id, c.subject.label)
+        if c.subject.class_id == QUANTITY and c.evidence.quote and c.evidence.quote in phrase:
+            add(ctx, cond, "hasQuantity", a, b, obj=subj, conf=0.55)
+        else:
+            add(ctx, subj, "hasCondition", a, b, obj=cond, conf=0.55)
+
+
+def _condition_rules(ctx: Ctx, seg: Seg):
+    cur = [c for c in ctx.cur if c.subject.class_id != CONDITION]
+    for m in _THRESH.finditer(seg.text):
+        _bind_condition(ctx, cur, seg.text[m.start(): m.end()], seg.start + m.start(), seg.start + m.end())
+    if _CAVEAT_LINE.match(seg.text):
+        targets = list(ctx.prev)
+        targets += [c for c in cur if not c.condition_text]
+        lead = len(seg.text) - len(seg.text.lstrip())
+        _bind_condition(ctx, targets, seg.text.strip(), seg.start + lead, seg.end)
+        return
+    m = _CAVEAT_INLINE.search(seg.text)
+    if not m or m.start() < 2:
+        return
+    prefix = seg.text[: m.start()]
+    inside = [c for c in cur if c.evidence.quote and c.evidence.quote in prefix and not c.condition_text]
+    _bind_condition(ctx, inside, seg.text[m.start():].strip(), seg.start + m.start(), seg.end)
+
+
+def _process_segment(ctx: Ctx, seg: Seg, *, row_label: str = "", scope: str = ""):
+    if len(seg.text.strip()) < 2 or _SKIP.match(seg.text):
+        return
+    hit = _time_rules(ctx, seg, row_label, scope)
+    hit |= _quantity_rules(ctx, seg, row_label, scope)
+    hit |= _step_rule(ctx, seg)
+    if not hit:
+        hit |= _kv_rule(ctx, seg, scope)
+    if not hit:
+        _field_rule(ctx, seg, row_label, scope)
+    _condition_rules(ctx, seg)
     if ctx.cur:
         ctx.prev = ctx.cur
         ctx.cur = []
@@ -393,17 +440,24 @@ def _cells(line: str, base: int) -> list[Seg]:
     for i, p in enumerate(pipes):
         nxt = pipes[i + 1] if i + 1 < len(pipes) else (len(line) if line.rstrip()[-1:] != "|" else None)
         if nxt is not None:
-            out.append(Seg(base + p + 1, base + nxt, line[p + 1:nxt]))
+            out.append(Seg(base + p + 1, base + nxt, line[p + 1: nxt]))
     return out
 
 
 def _subsegs(cell: Seg) -> list[Seg]:
+    if "<br>" not in cell.text and "\n" not in cell.text:
+        raw = cell.text
+        if not raw.strip():
+            return []
+        lead = len(raw) - len(raw.lstrip())
+        trail = len(raw) - len(raw.rstrip())
+        return [Seg(cell.start + lead, cell.end - trail, raw.strip())]
     out, pos = [], 0
     for part in re.split(r"<br>|\n", cell.text):
         if part.strip():
             lead = len(part) - len(part.lstrip())
             out.append(Seg(cell.start + pos + lead, cell.start + pos + len(part.rstrip()), part.strip()))
-        pos += len(part) + (4 if cell.text[pos + len(part):pos + len(part) + 4] == "<br>" else 1)
+        pos += len(part) + (4 if cell.text[pos + len(part): pos + len(part) + 4] == "<br>" else 1)
     return out
 
 
@@ -417,8 +471,15 @@ def _header_names(rows: list[list[Seg]]) -> list[str]:
     for j in range(n):
         cand = [clean(r[j].text) for r in rows if j < len(r)]
         cand = [c for c in cand if c and not re.fullmatch(r"Col\d+", c)] or [f"Col{j + 1}"]
-        names.append(max(cand, key=len) if len(cand) > 1 and _market_in(" ".join(cand)) is None else cand[-1] if _market_in(cand[-1]) else cand[0] if len(cand) == 1 else max(cand, key=len))
+        names.append(max(cand, key=len))
     return names
+
+
+def _col_scope(header: str) -> str:
+    h = clean(header)
+    if not h or h in _LABEL_HEADERS or re.fullmatch(r"Col\d+", h):
+        return ""
+    return h[:30]
 
 
 def _process_table(ctx: Ctx, lines: list[tuple[int, str]]):
@@ -429,87 +490,66 @@ def _process_table(ctx: Ctx, lines: list[tuple[int, str]]):
         if _is_sep(cs):
             sep_at = len(rows)
             continue
-        rows.append(cs)
+        if cs:
+            rows.append(cs)
     doc = ctx.chunk.doc_id
     hdr: list[str] | None = None
     data_from = 0
     if sep_at == 1 and rows:
-        hrows = [rows[0]]
-        if len(rows) > 1 and len(rows[1]) == len(rows[0]) and clean(rows[1][0].text) == clean(rows[0][0].text) and \
-                all(len(clean(c.text)) <= 14 and not re.search(r"\d:\d", c.text) for c in rows[1]):
-            hrows.append(rows[1])
-        hdr = _header_names(hrows)
+        hdr = _header_names([rows[0]])
         _HEADER_MEMORY[doc] = hdr
-        data_from = len(hrows)
+        data_from = 1
     elif rows and doc in _HEADER_MEMORY and len(rows[0]) == len(_HEADER_MEMORY[doc]):
         hdr = _HEADER_MEMORY[doc]
-    n_label = 1
-    if hdr:
-        while n_label < len(hdr) - 1 and re.fullmatch(r"Col\d+", hdr[n_label]) and n_label < 2:
-            n_label += 1
     for r in rows[data_from:]:
-        if len(r) < 2:
-            for c in r:
-                for sg in _subsegs(c):
-                    _process_segment(ctx, sg, market=market_for(ctx, sg.text))
+        if not r:
             continue
-        lab_cells = r[:n_label]
-        labels, seen_l = [], set()
-        for c in lab_cells:
-            t = clean(c.text)
-            if t and t not in seen_l:
-                seen_l.add(t)
-                labels.append(t)
-        row_label = " ".join(labels)
-        label_start = lab_cells[0].start if lab_cells else None
-        seen_cells: set[str] = set()
-        for j in range(n_label, len(r)):
-            cell = r[j]
-            h = hdr[j] if hdr and j < len(hdr) else ""
-            col_market = _market_in(h) if h else None
-            scope = "" if col_market or not h or h in LABEL_HEADERS or re.fullmatch(r"Col\d+", h) else h[:30]
-            market = market_for(ctx, cell.text, row_label, col_market=col_market)
-            ctx.last_label, ctx.prev, ctx.cur = None, [], []
-            subs = _subsegs(cell)
-            for sg in subs:
-                _process_segment(ctx, sg, market=market, row_label=row_label, label_start=label_start, hdr=h, scope=scope)
-            body = cell.text.strip()
-            if not ctx.prev and body and body not in seen_cells and market and row_label and 2 <= len(body) <= 220:
-                # nothing structured found: keep the whole cell as a descriptive claim under the row label
-                if not _order_rules(ctx, cell.start, cell.end, market, row_label, h):
-                    val = clean(body)
-                    if val and not re.fullmatch(r"[-–]+|Col\d+", val):
-                        add(ctx, market, "description", cell.start + (len(cell.text) - len(cell.text.lstrip())),
-                            cell.end - (len(cell.text) - len(cell.text.rstrip())), text=val[:150], scope=row_label[:30], conf=0.5)
-            else:
-                _order_rules(ctx, cell.start, cell.end, market, row_label, h)
-            seen_cells.add(body)
+        if len(r) == 1:
+            for sg in _subsegs(r[0]):
+                _process_segment(ctx, sg)
+            continue
+        label = " ".join(dict.fromkeys(clean(c.text) for c in r[:1] if clean(c.text)))
+        ctx.prev, ctx.cur = [], []
+        for sg in _subsegs(r[0]):
+            _process_segment(ctx, sg, row_label="")
+        for j, cell in enumerate(r[1:], start=1):
+            scope = _col_scope(hdr[j]) if hdr and j < len(hdr) else ""
+            ctx.prev, ctx.cur = [], []
+            for sg in _subsegs(cell):
+                _process_segment(ctx, sg, row_label=label, scope=scope)
 
 
-def extract_by_rules(chunk: Chunk, tbox: TBox | None = None) -> ExtractionResult:
-    ctx = Ctx(chunk)
-    text = chunk.text
+def _lines(text: str) -> list[tuple[int, str]]:
     lines, pos = [], 0
     for ln in text.split("\n"):
         lines.append((pos, ln))
         pos += len(ln) + 1
+    return lines
+
+
+def extract_by_rules(chunk: Chunk, tbox: TBox | None = None) -> ExtractionResult:
+    """Rule extract. ``tbox`` is unused until E7's upper.py publishes class ids."""
+    del tbox
+    ctx = Ctx(chunk)
+    lines = _lines(chunk.text)
     if chunk.kind == "table" or (lines and lines[0][1].lstrip().startswith("|")):
-        tbl = [(p, l) for p, l in lines if l.lstrip().startswith("|")]
-        other = [(p, l) for p, l in lines if not l.lstrip().startswith("|")]
+        tbl = [(p, ln) for p, ln in lines if ln.lstrip().startswith("|")]
+        other = [(p, ln) for p, ln in lines if not ln.lstrip().startswith("|")]
         if tbl:
             _process_table(ctx, tbl)
-        for p, l in other:  # continuation fragments of a row cut by the chunk splitter
-            for cell in _cells("|" + l + "|", p - 1) if "|" in l else [Seg(p, p + len(l), l)]:
-                for sg in _subsegs(cell):
-                    _process_segment(ctx, sg, market=market_for(ctx, sg.text))
-    else:
-        market_ctx = None
-        for p, l in lines:
-            if not l.strip():
-                ctx.last_label = None
+        for p, ln in other:
+            if not ln.strip():
+                ctx.prev = []
                 continue
-            lead = len(l) - len(l.lstrip())
-            sg = Seg(p + lead, p + len(l.rstrip()), l.strip())
-            market_ctx = market_for(ctx, sg.text)
-            _process_segment(ctx, sg, market=market_ctx)
-    return ExtractionResult(claims=ctx.claims, coverage=ctx.coverage, part_of=sorted(set(ctx.part_of)))
+            lead = len(ln) - len(ln.lstrip())
+            seg = Seg(p + lead, p + len(ln.rstrip()), ln.strip())
+            _process_segment(ctx, seg)
+    else:
+        for p, ln in lines:
+            if not ln.strip():
+                ctx.prev = []
+                continue
+            lead = len(ln) - len(ln.lstrip())
+            seg = Seg(p + lead, p + len(ln.rstrip()), ln.strip())
+            _process_segment(ctx, seg)
+    return ExtractionResult(claims=ctx.claims, part_of=sorted(set(ctx.part_of)))
