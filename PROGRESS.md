@@ -59,3 +59,10 @@
 - 실측: 비LLM < 0.2s, 지연 = LLM 순차 호출(최대 4회). Sonnet 5.5 thinking 기본 ON(TTFT 2.8s), OFF 시 1.8–2.1s 완료, Haiku 1.0s.
 - 엔지니어 5명 제안서(각 worktree notes/V2_PROPOSAL_ENGINEER_N.md) → TASKS/V2_PLAN.md 초안 → 교차검토 반영(v0.2).
 - 사용자 결정 대기: SLA 정의(검증된 최종 답변 vs 첫 글자), 모델 A/B, 자유 Text-to-SQL 동기경로 제외.
+
+## 2026-12-18 v1/v2 분리 + v2 구축 착수 (Manager)
+- v1 동결: 태그 `v1.0`, 코드 `kms/v1/`. 전체 빌드 산출물은 `out/v1_full/`로 보존(평가 36/58).
+- `kms/v2/`는 v1 복사본에서 시작했다. `--ver v1|v2`, 산출물은 `out/<ver>/`.
+- 회귀 확인: v1 30건 빌드에서 LLM 실호출 0회(캐시 97회 적중), 클래스 60, 후보 120, NEW 117, REJECT 5, SUPERSEDE 1로 이전과 같다. 테스트 56개 통과.
+- 엔지니어 8명 배정은 `TASKS/V2_BUILD.md`에 있다. E6(Grok)·E7(Neon)·E8(Carbon) 합류, 워크트리는 `Ontology_Engineering-Engineer_6..8`.
+- 다음 단계: 엔지니어 완료 보고 → 머지 → Manager가 v2 라우터 작성 → v1·v2 30건 빌드와 질문 지연 비교 → 사용자 보고.
