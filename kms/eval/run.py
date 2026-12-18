@@ -7,8 +7,8 @@ pipeline finishes with no API key. Optional LLM judging runs only when
 to the rule score.
 
 Rule score, per item:
-- must_contain: fraction of needles that are exact substrings of Answer.answer
-  (empty list → 1.0). Needles are case-sensitive and whitespace-sensitive.
+- must_contain: fraction of needles found in Answer.answer after whitespace
+  is removed and ～〜∼：（） are folded (empty list → 1.0). Case stays sensitive.
 - unknown items: content is correct only when Answer.status == "UNKNOWN".
   must_contain is ignored for the pass bit. If the item has no source,
   any citation drops citation accuracy to 0 (unsupported citation).
@@ -21,12 +21,18 @@ Rule score, per item:
 `conn` is the KMS connection from the contract. Scoring does not read it.
 When a `chunk` table is present, the result adds `db_grounding`: how many
 golden quotes are exact substrings of a chunk on the same doc_id and page.
+
+Latency is measured around `answer_fn` only. Rule scoring and the optional
+LLM judge stay outside the clock, so judge time never counts toward the
+3 second SLA. `llm_calls` is copied from `Answer.trace["llm_calls"]` when
+that key is present; older answers leave it null rather than zero.
 """
 from __future__ import annotations
 
 import json
 import re
 import sqlite3
+import time
 from collections import Counter
 from pathlib import Path
 from typing import Any, Callable, Optional
@@ -37,6 +43,7 @@ from kms.models import Answer
 
 GOLDEN_PATH = Path(__file__).resolve().parent / "golden_cqs.jsonl"
 TYPES = ("lookup", "time", "numeric", "procedure", "negative", "compare", "conflict", "unknown")
+SLA_MS = 3000.0
 
 
 def load_golden(path: Path | None = None) -> list[dict]:
@@ -49,7 +56,13 @@ def load_golden(path: Path | None = None) -> list[dict]:
     return rows
 
 
-def run_eval(conn, answer_fn: Callable[[str], Any], *, use_llm: bool = False) -> dict:
+def run_eval(
+    conn,
+    answer_fn: Callable[[str], Any],
+    *,
+    use_llm: bool = False,
+    dest: Path | None = None,
+) -> dict:
     cqs = load_golden()
     items = []
     for cq in cqs:
@@ -87,16 +100,19 @@ def run_eval(conn, answer_fn: Callable[[str], Any], *, use_llm: bool = False) ->
         "scoring": "rule",
         "llm_used": False,
         "db_grounding": _db_grounding(conn, cqs),
+        "latency": _latency_summary(items),
+        "llm_calls": _llm_calls_summary(items),
     }
     if use_llm:
         summary["llm"] = _llm_grade(cqs, items)
         summary["llm_used"] = bool(summary["llm"].get("used"))
 
-    out = get_settings().out_dir / "eval" / "eval_result.json"
+    out = dest or (get_settings().out_dir / "eval" / "eval_result.json")
     out.parent.mkdir(parents=True, exist_ok=True)
     payload = {**summary, "items": items}
     out.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
     summary["result_path"] = str(out)
+    summary["items"] = items
     return summary
 
 
@@ -127,10 +143,22 @@ def _score_one(cq: dict, answer_fn: Callable[[str], Any]) -> dict:
         "passed": False,
         "answer": None,
         "error": None,
+        "latency_ms": None,
+        "llm_calls": None,
+        "within_3s": False,
     }
+    t0 = time.perf_counter()
     try:
-        ans = _as_answer(answer_fn(cq["question"]), cq["question"])
+        raw = answer_fn(cq["question"])
     except Exception as exc:  # answer_fn failure is a failed item, not a harness crash
+        base["latency_ms"] = _elapsed_ms(t0)
+        base["error"] = f"{type(exc).__name__}: {exc}"
+        return base
+    elapsed = _elapsed_ms(t0)
+    try:
+        ans = _as_answer(raw, cq["question"])
+    except Exception as exc:
+        base["latency_ms"] = elapsed
         base["error"] = f"{type(exc).__name__}: {exc}"
         return base
 
@@ -166,8 +194,60 @@ def _score_one(cq: dict, answer_fn: Callable[[str], Any]) -> dict:
         content_ok=content_ok,
         passed=bool(content_ok and cit == 1.0),
         answer=ans.answer,
+        latency_ms=elapsed,
+        llm_calls=_llm_calls_of(ans),
+        within_3s=elapsed <= SLA_MS,
     )
     return base
+
+
+def _elapsed_ms(t0: float) -> float:
+    return round((time.perf_counter() - t0) * 1000.0, 3)
+
+
+def _percentile(values: list[float], p: float) -> Optional[float]:
+    """Linear percentile. Index is (n - 1) * p, interpolated between neighbors."""
+    if not values:
+        return None
+    ordered = sorted(values)
+    if len(ordered) == 1:
+        return ordered[0]
+    idx = (len(ordered) - 1) * p
+    lo = int(idx)
+    hi = min(lo + 1, len(ordered) - 1)
+    frac = idx - lo
+    return round(ordered[lo] * (1 - frac) + ordered[hi] * frac, 3)
+
+
+def _latency_summary(items: list[dict]) -> dict:
+    values = [it["latency_ms"] for it in items if it.get("latency_ms") is not None]
+    within = sum(1 for it in items if it.get("within_3s"))
+    n = len(items)
+    return {
+        "n": len(values),
+        "p50_ms": _percentile(values, 0.5),
+        "p95_ms": _percentile(values, 0.95),
+        "within_3s": within,
+        "within_3s_rate": (within / n) if n else 0.0,
+        "sla_ms": SLA_MS,
+    }
+
+
+def _llm_calls_of(ans: Answer) -> Optional[int]:
+    trace = ans.trace if isinstance(ans.trace, dict) else {}
+    if "llm_calls" not in trace or trace["llm_calls"] is None:
+        return None
+    return int(trace["llm_calls"])
+
+
+def _llm_calls_summary(items: list[dict]) -> dict:
+    known = [it["llm_calls"] for it in items if it.get("llm_calls") is not None]
+    n = len(items)
+    return {
+        "total": int(sum(known)),
+        "mean": (sum(known) / len(known)) if known else None,
+        "missing": n - len(known),
+    }
 
 
 def _as_answer(raw: Any, question: str) -> Answer:
