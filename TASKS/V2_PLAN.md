@@ -11,7 +11,7 @@
 
 ## v2 핵심 설계: "한 번에 모으고, LLM은 한 번"
 ```
-질문 ─▶ [결정론 수집 ≤0.2s, 병렬]                         ─▶ [LLM 1회, thinking OFF] ─▶ [검증 ≤0.15s] ─▶ 답변+인용
+질문 ─▶ [결정론 수집 ≤0.2s, 순차]                         ─▶ [LLM 1회, thinking OFF] ─▶ [검증 ≤0.15s] ─▶ 답변+인용
          ├ E2 facts_for_question: 속성 인지 상위 ~10 사실 (126행→10)
          ├ E1 엔티티 사실 카드 (빌드 시 선계산, scope·단서·근거 동봉)
          ├ E2 관련 클래스 뷰 행 (질문 엔티티 클래스만; 자유 SQL 생성 대신)
@@ -38,7 +38,7 @@
 | 1 | `facts_for_question`, 관련 뷰 행 수집, `describe_schema(question)` 가지치기 | E2 |
 | 1 | 청크 같은 쪽 앞뒤 확장(+section_path 표기) | E3 |
 | 1 | 엔티티 사실 서브카드 선계산(`entity_card`), alias 레벨 동일 엔티티 매핑 | E1 |
-| 1 | 라우터 v2: 병렬 수집 + LLM 1회 + 검증, thinking OFF, 마감시각 | Manager |
+| 1 | 라우터 v2: 순차 수집(≤8k자, claim_id dedup) + LLM 1회 + 인용 검증(재호출 없음), thinking OFF, 마감시각 | Manager |
 | 1 | 상주 질의 API(연결·SDK 재사용) + **최소 질문 화면** | E4 |
 | 2 | QA trace 펼쳐보기, 검증된 답변 캐시(빌드 해시 키) | E4 |
 | 2 | 집계형 SQL 템플릿, 템플릿 직답 | E2 |
