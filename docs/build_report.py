@@ -137,7 +137,9 @@ def render(d: dict) -> str:
 
     ev = d.get("eval") or {}
     pct = lambda x: f"{100*x:.0f}%" if isinstance(x, (int, float)) else "—"
-    ev_line = (f"골든 역량질문 {n(ev.get('n', '—'))}문항 중 {n(ev.get('passed', '—'))}문항 통과 ({pct(ev.get('pass_rate'))}), "
+    llm = ev.get("llm") or {}
+    ev_line = (f"골든 역량질문 {n(ev.get('n', '—'))}문항 — LLM 채점 {n(llm.get('passed', '—'))}문항 정답 ({pct(llm.get('pass_rate'))}), "
+               f"문자열 규칙 채점 {n(ev.get('passed', '—'))}문항 ({pct(ev.get('pass_rate'))}), "
                f"필수 키워드 포함률 {pct(ev.get('must_contain_rate'))}, 인용 정확도 {pct(ev.get('citation_accuracy'))}, "
                f"미수록 판별 {pct(ev.get('unknown_accuracy'))}") if ev else "골든 역량질문 평가는 <code>python -m kms.cli eval</code> 실행 후 채워집니다."
     views = ", ".join(f"<code>{esc(v)}</code>" for v in (d.get("views") or [])) or "빌드 후 생성"

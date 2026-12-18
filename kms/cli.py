@@ -190,7 +190,7 @@ def cmd_eval(_args) -> None:
 
     s = get_settings()
     conn = connect(s.db_path)
-    res = run_eval(conn, lambda q: answer(conn, q))
+    res = run_eval(conn, lambda q: answer(conn, q), use_llm=not get_settings().provider == "offline")
     print(json.dumps({k: v for k, v in res.items() if k != "items"}, ensure_ascii=False, indent=2, default=str))
     cmd_viz(None)
 

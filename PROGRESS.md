@@ -48,3 +48,8 @@
 - 속도/비용 개선: 추출·OCR 병렬(KMS_CONCURRENCY 기본 8), 헤딩 청크는 LLM 제외, Anthropic 프롬프트 캐싱(실측 cache_read 2,919토큰 확인).
 - 시험 빌드(--limit-chunks 30, 문서 전체 고르게 샘플) 성공: OCR 35쪽 전부, TBox 26→60 클래스, 후보 120 → 저장 117, 기각 5. ask T3/T2 정상 답변.
 - 다음: `python -m kms.cli build --reset` 전체(추출 ~470회 남음, 예상 ~10분/$3–6) → eval → docs/build_report.py
+- 전체 LLM 빌드 완료(추출 7분, API 463회): claim 저장 NEW 1761/SPEC 264/CORROB 26/CONFLICT 37, 기각 176(스키마 112, 값불일치 60, 인용없음 4).
+- CONFLICT 37 표본: 대부분 미국 서머타임/표준시(scope에 계절 없음) + KRX/NXT '정규장' 엔티티 병합 → 거짓 충돌. (다음 개선 후보)
+- eval: 채점기 공백 정규화 버그 수정(골든 needle이 PDF 띄어쓰기 없는 원문). LLM 채점 36/58(62%), 규칙 19/58. unknown 5/5, citation 78%.
+  실패 유형: T3 검색 누락("근거 없음" 오답, CQ17/29/40/41), 교육자료↔매뉴얼 충돌 질문 0/3, 부분 답변.
+- 다음 개선 후보: (1) T3 검색 k↑ + 같은 쪽 인접 청크 확장 + 문서유형 다양성 (2) 추출 프롬프트에 서머타임/시장 구분을 scope로 (3) 충돌 질문은 v_conflict 근거 주입

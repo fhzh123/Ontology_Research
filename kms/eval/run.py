@@ -25,6 +25,7 @@ golden quotes are exact substrings of a chunk on the same doc_id and page.
 from __future__ import annotations
 
 import json
+import re
 import sqlite3
 from collections import Counter
 from pathlib import Path
@@ -99,6 +100,14 @@ def run_eval(conn, answer_fn: Callable[[str], Any], *, use_llm: bool = False) ->
     return summary
 
 
+_NORM_MAP = str.maketrans({"～": "~", "〜": "~", "∼": "~", "：": ":", "（": "(", "）": ")"})
+
+
+def _norm(t: str) -> str:
+    """Needles come from PDF text whose spacing is unreliable ('근로자의날'); compare whitespace-free."""
+    return "".join(t.translate(_NORM_MAP).split())
+
+
 def _score_one(cq: dict, answer_fn: Callable[[str], Any]) -> dict:
     base = {
         "id": cq["id"],
@@ -126,7 +135,8 @@ def _score_one(cq: dict, answer_fn: Callable[[str], Any]) -> dict:
         return base
 
     needles = list(cq.get("must_contain") or [])
-    hits = [n for n in needles if n in (ans.answer or "")]
+    ans_norm = _norm(ans.answer or "")
+    hits = [n for n in needles if _norm(n) in ans_norm]
     misses = [n for n in needles if n not in hits]
     mc_rate = 1.0 if not needles else len(hits) / len(needles)
 
@@ -229,6 +239,7 @@ def _llm_grade(cqs: list[dict], items: list[dict]) -> dict:
     )
     graded = 0
     agreed = 0
+    llm_passed = 0
     try:
         for cq, it in zip(cqs, items):
             user = json.dumps(
@@ -247,8 +258,13 @@ def _llm_grade(cqs: list[dict], items: list[dict]) -> dict:
                 return {"used": graded > 0, "reason": "offline_cache_miss", "graded": graded, "agreed_with_rule": agreed}
             graded += 1
             correct = '"correct": true' in raw.replace(" ", "").lower() or '"correct":true' in raw.replace(" ", "").lower()
+            it["llm_correct"] = correct
+            m = re.search(r'"reason"\s*:\s*"([^"]*)', raw)
+            it["llm_reason"] = m.group(1) if m else raw[:200]
+            llm_passed += int(correct)
             if correct == it["passed"]:
                 agreed += 1
     except Exception as exc:
         return {"used": False, "reason": f"{type(exc).__name__}: {exc}", "graded": graded}
-    return {"used": True, "graded": graded, "agreed_with_rule": agreed}
+    return {"used": True, "graded": graded, "agreed_with_rule": agreed, "passed": llm_passed,
+            "pass_rate": llm_passed / graded if graded else None}
