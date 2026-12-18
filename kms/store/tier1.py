@@ -106,3 +106,80 @@ def describe_schema(conn: sqlite3.Connection) -> str:
                 f'SELECT DISTINCT "{col}" FROM {v} WHERE "{col}" IS NOT NULL AND length(CAST("{col}" AS TEXT))<60 LIMIT 3')]
             lines.append(f"  - {col}: " + (", ".join(repr(x) for x in ex) if ex else "(no data)"))
     return _NOTES + "\n" + "\n".join(lines)
+
+
+# ───────── v2 additions (add-only) ─────────
+import re as _re
+
+_PARTICLE = _re.compile(r"(에서|으로|까지|부터|은|는|이|가|을|를|의|에|로|와|과|도|만|요)$")
+_STOP = {"무엇", "어떻게", "얼마", "인가요", "인가", "있나요", "되나요", "알려줘", "알려주세요", "뭐야", "가능한가요", "어떤", "경우", "있는", "무엇인", "어떻게", "얼마인가", "대한", "관한", "하는", "해야"}
+
+
+def question_terms(question: str) -> list[str]:
+    out: list[str] = []
+    for t in _re.findall(r"[0-9A-Za-z가-힣]+", question):
+        t = _PARTICLE.sub("", t) if len(t) > 2 else t
+        if len(t) >= 2 and t not in _STOP and t.lower() not in out:
+            out.append(t.lower())
+    return out
+
+
+def facts_for_question(conn: sqlite3.Connection, question: str, limit: int = 10, max_entities: int = 4) -> list[dict]:
+    """Property-aware ranking of claims for a question.
+
+    score = entity match (incl. partOf-inherited) + question terms found in subject/property/value/scope/condition.
+    Returns claim dicts (with sources, inherited_from, score) best-first; SUPERSEDED excluded.
+    """
+    terms = question_terms(question)
+    ents = find_entities(conn, question)[:max_entities]
+    ent_score = {e["entity_id"]: e["score"] for e in ents}
+    inherit: dict[str, tuple[str, int]] = {}  # claim subject -> (matched entity, depth)
+    for eid in ent_score:
+        inherit.setdefault(eid, (eid, 0))
+        for r in conn.execute("SELECT ancestor_id, depth FROM entity_closure WHERE descendant_id=? AND depth>0", (eid,)):
+            if r["ancestor_id"] not in inherit:
+                inherit[r["ancestor_id"]] = (eid, r["depth"])
+    rows = conn.execute(
+        """SELECT c.claim_id, c.subject_id, s.label AS subject_label, c.prop_id, p.label_ko AS property, c.object_id,
+                  o.label AS object_label, c.value_text, c.value_num, c.unit, c.scope, c.condition_text, c.status,
+                  c.independent_sources
+           FROM claim c JOIN entity s ON s.entity_id=c.subject_id JOIN onto_property p ON p.prop_id=c.prop_id
+           LEFT JOIN entity o ON o.entity_id=c.object_id WHERE c.status!='SUPERSEDED'""").fetchall()
+    import math
+    blobs = []
+    for r in rows:
+        head = f"{r['subject_label']} {r['property']} {r['prop_id']}".lower()
+        body = f"{r['object_label'] or ''} {r['value_text'] or ''} {r['scope']} {r['condition_text'] or ''}".lower()
+        blobs.append((head, body))
+    n = max(len(rows), 1)
+    idf = {t: math.log(1 + n / (1 + sum(1 for h, b in blobs if t in h or t in b))) for t in terms}
+    scored = []
+    for r, (head, body) in zip(rows, blobs):
+        sc = 0.0
+        if r["subject_id"] in inherit:
+            who, depth = inherit[r["subject_id"]]
+            sc += 3.0 * ent_score[who] - 0.5 * depth
+        hit = 0
+        for t in terms:
+            if t in head:
+                sc += 1.5 * idf[t]
+                hit += 1
+            elif t in body:
+                sc += 1.0 * idf[t]
+                hit += 1
+        if r["subject_id"] not in inherit and hit < 1:
+            continue
+        if sc <= 0:
+            continue
+        sc += 0.1 * min(r["independent_sources"], 3)
+        scored.append((sc, r))
+    scored.sort(key=lambda x: (-x[0], x[1]["claim_id"]))
+    out = []
+    for sc, r in scored[:limit]:
+        d = dict(r)
+        d["score"] = round(sc, 3)
+        who, depth = inherit.get(d["subject_id"], (None, 0))
+        d["inherited_from"] = d["subject_id"] if depth > 0 else None
+        d["sources"] = _sources(conn, d["claim_id"])
+        out.append(d)
+    return out

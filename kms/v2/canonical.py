@@ -1,4 +1,4 @@
-# v2: started as a copy of kms/v1 — being rewritten per TASKS/V2_*.md. Do not import kms.v1 from here.
+# v2 (domain-neutral): alias dictionaries live in kms/v2/packs/, none used by default. Do not import kms.v1 from here.
 """EDC-style canonicalisation: surface-form normalisation → alias dictionary → same-class similarity merge.
 
 Ambiguous near-matches are NOT linked; they are written to `unresolved_alias` (no guessing). Owner: Engineer_1.
@@ -11,63 +11,72 @@ import unicodedata
 from collections import Counter, defaultdict
 from difflib import SequenceMatcher
 
-from kms.extract.util import entity_id
+from kms.v2.packs import Pack, get_pack
 from kms.models import EntityRef, ExtractionResult
 
-# canonical token -> surface forms (matched after normalisation, longest first, token level inside labels)
-ALIASES: dict[str, list[str]] = {
-    "KRX": ["한국거래소", "KRX", "krx", "유가증권시장"],
-    "NXT": ["넥스트레이드", "NXT", "nxt", "넥스트 레이드"],
-    "정규장": ["정규시장", "정규장", "정규 거래시간", "메인마켓"],
-    "시간외단일가": ["시간외 단일가", "시간외단일가"],
-    "프리마켓": ["프리마켓", "pre-market", "premarket"],
-    "애프터마켓": ["애프터마켓", "after-market", "aftermarket"],
-    "HTS": ["HTS", "hts", "영웅문4"],
-    "MTS": ["MTS", "mts", "영웅문S#", "영웅문SG", "영웅문G"],
-    "영업점": ["영업점", "키움금융센터"],
-    "간편인증": ["간편인증", "간편 인증"],
-    "공동인증서": ["공동인증서", "공동인증", "공인인증서"],
-    "지정가": ["지정가", "지정가(보통)", "보통"],
-}
-# Aliases that only apply when the whole label equals the surface form (avoid corrupting compound labels)
-WHOLE_ONLY = {"HTS": ["영웅문4"], "MTS": ["영웅문S#", "영웅문SG", "영웅문G"], "지정가": ["보통", "지정가(보통)"]}
+_DECOR = r"[★☆*·•▶▷◆◈■□●○※]"
+
+
+def _slug(label: str) -> str:
+    s = unicodedata.normalize("NFKC", label).strip().lower()
+    s = re.sub(r"[\s/·・]+", "_", s)
+    s = re.sub(r"[^0-9a-z가-힣_+\-]", "", s)
+    return re.sub(r"_+", "_", s).strip("_") or "x"
+
+
+def entity_id(class_id: str, label: str) -> str:
+    return f"{class_id}:{_slug(label)}"
 
 
 def _plain(s: str) -> str:
+    """Generic normalisation: NFKC (full-width/compat forms), decoration symbols, bracket spacing, whitespace."""
     s = unicodedata.normalize("NFKC", s)
-    s = re.sub(r"[★☆*·•▶▷◆◈■□※]", "", s)
+    s = re.sub(_DECOR, "", s)
+    s = re.sub(r"\s*([(\[{])\s*", r"\1", s)      # '연차 (유급)' -> '연차(유급)'
+    s = re.sub(r"\s*([)\]}])", r"\1", s)
+    s = re.sub(r"\)(?=[0-9A-Za-z가-힣])", ") ", s)  # '(유급)휴가' -> '(유급) 휴가'
     return re.sub(r"\s+", " ", s).strip()
 
 
-def _build_token_map() -> list[tuple[str, str]]:
-    pairs = []
-    for canon, forms in ALIASES.items():
-        for f in forms:
-            if f in WHOLE_ONLY.get(canon, []):
-                continue
-            pairs.append((_plain(f), canon))
-    return sorted(pairs, key=lambda p: -len(p[0]))
+class _Norm:
+    """Surface-form normaliser; alias substitution comes only from an optional pack."""
+
+    def __init__(self, pack: Pack | None):
+        aliases = pack.aliases if pack else {}
+        whole_only = pack.whole_only if pack else {}
+        pairs = [(_plain(f), canon) for canon, forms in aliases.items() for f in forms if f not in whole_only.get(canon, [])]
+        self.tokens = sorted(pairs, key=lambda p: -len(p[0]))
+        self.whole = {_plain(f).replace(" ", "").lower(): canon for canon, fs in whole_only.items() for f in fs}
+
+    def surface_key(self, label: str) -> tuple[str, str]:
+        """(display_label, match_key). Key ignores space/case/bracket/punctuation noise."""
+        s = _plain(label)
+        whole = self.whole.get(s.replace(" ", "").lower())
+        if whole:
+            s = whole
+        else:
+            for form, canon in self.tokens:
+                pat = re.escape(form)
+                if canon.startswith(form) and canon != form:  # '공동인증' must not turn '공동인증서' into '공동인증서서'
+                    pat += f"(?!{re.escape(canon[len(form):])})"
+                s = re.sub(pat, canon, s, flags=re.I)
+        s = re.sub(r"\s+", " ", s).strip(" -:·,")
+        key = re.sub(r"[\s()\[\]{}\-_/.,:;]+", "", s).lower()
+        return s, key
 
 
-_TOKENS = _build_token_map()
-_WHOLE = {_plain(f).replace(" ", "").lower(): canon for canon, fs in WHOLE_ONLY.items() for f in fs}
+_NORMS: dict[str, _Norm] = {}
 
 
-def surface_key(label: str) -> tuple[str, str]:
-    """(display_label, match_key). display applies alias→canonical token substitution; key ignores space/case/parens-noise."""
-    s = _plain(label)
-    whole = _WHOLE.get(s.replace(" ", "").lower())
-    if whole:
-        s = whole
-    else:
-        for form, canon in _TOKENS:
-            pat = re.escape(form)
-            if canon.startswith(form) and canon != form:  # '공동인증' must not turn '공동인증서' into '공동인증서서'
-                pat += f"(?!{re.escape(canon[len(form):])})"
-            s = re.sub(pat, canon, s, flags=re.I)
-    s = re.sub(r"\s+", " ", s).strip(" -:·,")
-    key = re.sub(r"[\s()\[\]{}\-_/.,:;]+", "", s).lower()
-    return s, key
+def _norm_for(pack: Pack | None) -> _Norm:
+    k = pack.name if pack else ""
+    if k not in _NORMS:
+        _NORMS[k] = _Norm(pack)
+    return _NORMS[k]
+
+
+def surface_key(label: str, pack: Pack | None = None) -> tuple[str, str]:
+    return _norm_for(pack).surface_key(label)
 
 
 def _digits(s: str) -> list[str]:
@@ -84,7 +93,10 @@ def _refs(results: list[ExtractionResult]):
             yield cv.owner, cv.evidence.chunk_id
 
 
-def canonicalize(results: list[ExtractionResult], conn: sqlite3.Connection) -> list[ExtractionResult]:
+def canonicalize(results: list[ExtractionResult], conn: sqlite3.Connection, pack: Pack | str | None = None) -> list[ExtractionResult]:
+    if isinstance(pack, str) or pack is None:
+        pack = get_pack(pack)   # None → env KMS_PACK → no pack (domain-neutral)
+    surface_key = _norm_for(pack).surface_key
     classes = {r[0] for r in conn.execute("SELECT class_id FROM onto_class")}
     # existing entities participate so incremental runs stay consistent
     groups: dict[tuple[str, str], Counter] = defaultdict(Counter)   # (class,key) -> display label counts

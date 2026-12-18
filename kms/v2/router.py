@@ -7,6 +7,8 @@ T3-retrieval : FTS (trigram) span retrieval over chunks, cited extractive/LLM an
 Every answer carries citations (doc, page, quote). No evidence -> status UNKNOWN.
 """
 from __future__ import annotations
+import time
+import os
 
 import json
 import re
@@ -36,7 +38,7 @@ class _SQLPlan(BaseModel):
 
 
 ANSWER_SYS = (
-    "너는 증권사 KMS의 답변기다. 아래 근거(Evidence)만 사용해 한국어로 답한다. 근거에 없는 내용은 추측하지 않는다. "
+    "너는 사내 문서 KMS의 답변기다. 아래 근거(Evidence)만 사용해 한국어로 답한다. 근거에 없는 내용은 추측하지 않는다. "
     "근거가 질문에 직접 답하지 못하면 sufficient=false. 서로 다른 값이 충돌하면 status=CONFLICT로 두 값을 모두 출처와 함께 제시. "
     "부정 답변('불가')은 근거가 명시적으로 불가/제외라고 할 때만. 단서·예외(단, ※)는 반드시 함께 전달. 답변 안에 [E번호]로 인용."
 )
@@ -188,101 +190,174 @@ def _tier2(conn, question: str) -> Optional[tuple[str, list[dict]]]:
 
 
 # ───────── main entry ─────────
-def answer(conn: sqlite3.Connection, question: str, log: bool = True) -> Answer:
-    titles = _doc_titles(conn)
-    trace: dict = {"tiers_tried": []}
-    terms = _terms(question)
-
-    # T1 — ontology facts
-    ents, facts = _tier1_evidence(conn, question)
-    trace["entities"] = [e.get("entity_id") for e in ents]
-    trace["tiers_tried"].append("T1")
-    if facts:
-        evidence = [(f"E{i+1}", _fact_line(f)) for i, f in enumerate(facts)]
-        j = _judge(question, evidence)
-        if j and j.sufficient:
-            used = {int(e[1:]) - 1 for e in j.used_evidence if e[1:].isdigit()} or set(range(len(facts)))
-            cits = [c for i in sorted(used) if i < len(facts) for c in _fact_citations(facts[i], titles)]
-            return _finish(conn, Answer(question=question, answer=j.answer, status=_status(j.status), tier="T1-facts",
-                                        citations=cits, trace=trace | {"facts": [ev for _, ev in evidence]}), log)
-        if j is None and get_llm().offline:
-            # deterministic offline answer: list matching facts (filter by question terms)
-            # rank by question terms found outside the subject label (i.e. in property/value/scope)
-            ent_words = {w for e in ents for w in _terms(e.get("label", ""))}
-            qterms = [t for t in terms if t not in ent_words and not any(t in w or w in t for w in ent_words)]
-            def _score(f):
-                line = _fact_line(f).split("—", 1)[-1]
-                return sum(1 for t in qterms if t in line or t[:2] in line)
-            ranked = sorted(((sc, f) for f in facts if (sc := _score(f)) > 0), key=lambda x: -x[0])
-            rel = [f for _, f in ranked][:8]
-            if rel:
-                body = "\n".join(f"- {_fact_line(f)}" for f in rel)
-                cits = [c for f in rel for c in _fact_citations(f, titles)]
-                return _finish(conn, Answer(question=question, answer=f"[offline·온톨로지 사실]\n{body}", status="PARTIAL",
-                                            tier="T1-facts", citations=cits, trace=trace), log)
-
-    # T2 — Text-to-SQL over semantic views
-    trace["tiers_tried"].append("T2")
-    t2 = _tier2(conn, question)
-    if t2 and t2[1]:
-        sql, rows = t2
-        evidence = [(f"E{i+1}", json.dumps(r, ensure_ascii=False)) for i, r in enumerate(rows)]
-        j = _judge(question, evidence)
-        if j and j.sufficient:
-            cits = _cits_from_rows(conn, rows, titles)
-            return _finish(conn, Answer(question=question, answer=j.answer, status=_status(j.status), tier="T2-sql",
-                                        sql=sql, citations=cits, trace=trace | {"rows": rows[:20]}), log)
-        trace["t2_sql"] = sql
-
-    # T3 — span retrieval
-    trace["tiers_tried"].append("T3")
-    chunks = retrieve_chunks(conn, question)
-    trace["chunks"] = [c["chunk_id"] for c in chunks]
-    if not chunks:
-        return _finish(conn, Answer(question=question, answer="등록된 문서에서 근거를 찾지 못했습니다.", status="UNKNOWN",
-                                    tier="T3-retrieval", trace=trace), log)
-    evidence = [(f"E{i+1}", f"({titles.get(c['doc_id'], c['doc_id'])} p.{c['page']}) {c['text'][:1500]}") for i, c in enumerate(chunks)]
-    j = _judge(question, evidence)
-    if j:
-        used = [int(e[1:]) - 1 for e in j.used_evidence if e[1:].isdigit() and int(e[1:]) <= len(chunks)]
-        cits = [Citation(doc_id=chunks[i]["doc_id"], doc_title=titles.get(chunks[i]["doc_id"], ""), page=chunks[i]["page"],
-                         chunk_id=chunks[i]["chunk_id"], quote=_best_quote(chunks[i]["text"], terms)) for i in used]
-        status = _status(j.status) if j.sufficient else "UNKNOWN"
-        text = j.answer if j.sufficient else "등록된 문서에서 이 질문에 직접 답하는 근거를 찾지 못했습니다. " + j.answer
-        return _finish(conn, Answer(question=question, answer=text, status=status, tier="T3-retrieval", citations=cits, trace=trace), log)
-    # offline extractive
-    cits = [Citation(doc_id=c["doc_id"], doc_title=titles.get(c["doc_id"], ""), page=c["page"], chunk_id=c["chunk_id"],
-                     quote=_best_quote(c["text"], terms)) for c in chunks[:3]]
-    body = "\n".join(f"- ({c.doc_title} p.{c.page}) …{c.quote}…" for c in cits)
-    return _finish(conn, Answer(question=question, answer=f"[offline·관련 원문 발췌]\n{body}", status="PARTIAL",
-                                tier="T3-retrieval", citations=cits, trace=trace), log)
+# ───────── v2: collect once, one LLM call, verify ─────────
+BUDGET_CHARS = int(os.getenv("KMS_V2_BUDGET_CHARS") or 8000)
+DEADLINE_S = float(os.getenv("KMS_V2_DEADLINE_S") or 2.6)   # LLM call timeout; total SLA is 3.0s
 
 
-def _status(s: str) -> str:
-    s = (s or "OK").upper()
-    return s if s in {"OK", "UNKNOWN", "CONFLICT", "PARTIAL"} else "OK"
+class _V2Out(BaseModel):
+    status: str = Field(description="OK | UNKNOWN | CONFLICT | PARTIAL")
+    answer: str = Field(description="한국어 답변. 단서(단, ※)는 원문대로. 문장마다 [E번호]로 인용.")
+    used: list[str] = Field(default_factory=list, description="실제로 사용한 근거 id 목록, 예: [\"E1\",\"E4\"]")
 
 
-def _cits_from_rows(conn, rows: list[dict], titles: dict) -> list[Citation]:
-    cits: list[Citation] = []
-    for r in rows[:10]:
-        cid = r.get("claim_id")
-        if not cid:
+V2_SYS = (
+    "너는 사내 문서 KMS의 답변기다. 주어진 근거(E번호)만 사용해 한국어로 짧고 정확하게 답한다. "
+    "근거에 없으면 추측하지 말고 status=UNKNOWN. 일부만 답할 수 있으면 PARTIAL. "
+    "근거끼리 값이 다르면 status=CONFLICT로 두 값을 출처와 함께 제시. "
+    "'불가'는 근거가 명시적으로 불가·제외라고 할 때만. 단서·예외(단, ※)는 반드시 함께 전달. "
+    "답변 문장마다 [E번호]를 붙이고 used에 사용한 id를 모두 넣는다."
+)
+
+
+def _collect_items(conn, question: str) -> tuple[list[dict], dict]:
+    """Ordered evidence items: {kind, text, doc_id, page, chunk_id, quote, claim_id}.
+
+    Uses kms.v2.evidence (E2) and kms.v2.retrieve (E3) when present; until then falls back to
+    tier1 facts + this module's FTS retrieval so the pipeline runs end to end.
+    """
+    src: dict = {}
+    items: list[dict] = []
+    try:
+        from kms.v2.evidence import collect_evidence  # E2
+        import dataclasses
+        pack = collect_evidence(conn, question, budget_chars=int(BUDGET_CHARS * 0.55))  # rest for chunks
+        items.extend(dataclasses.asdict(it) for it in pack.items)
+        src["facts_ms"] = round(pack.ms, 1)
+        src["facts"] = "v2.evidence"
+    except ImportError:
+        _, facts = _tier1_evidence(conn, question)
+        for f in facts:
+            for p in (f.get("sources") or [])[:1]:
+                items.append({"kind": "fact", "text": _fact_line(f), "doc_id": p["doc_id"], "page": p.get("page", 0),
+                              "chunk_id": p["chunk_id"], "quote": p["quote"], "claim_id": f.get("claim_id")})
+        src["facts"] = "tier1(fallback)"
+    try:
+        from kms.v2.retrieve import retrieve  # E3
+        chunks = retrieve(conn, question, k=MAX_CHUNKS)
+        src["chunks"] = "v2.retrieve"
+    except ImportError:
+        chunks = retrieve_chunks(conn, question)
+        src["chunks"] = "fts(fallback)"
+    for c in chunks:
+        text = c.get("text") or ""
+        items.append({"kind": "chunk", "text": text, "doc_id": c["doc_id"], "page": c.get("page", 0),
+                      "chunk_id": c["chunk_id"], "quote": c.get("quote") or text[:200], "claim_id": None})
+    return items, src
+
+
+def _pack(items: list[dict]) -> list[dict]:
+    """Dedup by claim_id/chunk_id, assign E-ids, stop at the char budget."""
+    seen, out, used = set(), [], 0
+    for it in items:
+        key = it.get("claim_id") or ("chunk", it["chunk_id"], it["text"][:40])
+        if key in seen:
             continue
-        for chunk_id, doc_id, quote in conn.execute(
-            "SELECT chunk_id, doc_id, quote FROM claim_provenance WHERE claim_id=? LIMIT 2", (cid,)
-        ):
-            cits.append(Citation(doc_id=doc_id, doc_title=titles.get(doc_id, doc_id), page=_chunk_page(conn, chunk_id),
-                                 chunk_id=chunk_id, quote=quote, claim_id=cid))
-    return cits
+        line = it["text"].replace("\n", " ")
+        if it["kind"] == "chunk":
+            line = line[:1200]
+        if used + len(line) > BUDGET_CHARS and out:
+            break
+        seen.add(key)
+        used += len(line)
+        out.append(it | {"eid": f"E{len(out) + 1}", "line": line})
+    return out
 
 
-def _finish(conn, a: Answer, log: bool) -> Answer:
+def _call_llm(question: str, ev: list[dict]) -> tuple[Optional[_V2Out], str]:
+    llm = get_llm()
+    user = f"질문: {question}\n\n근거:\n" + "\n".join(
+        f"[{e['eid']}] ({e['doc_id']} p.{e['page']}) {e['line']}" for e in ev)
+    kw = {"max_tokens": 1200}   # thinking ON (pre-E8) eats into this budget
+    try:
+        import inspect
+        params = inspect.signature(llm.complete_json).parameters
+        if "fast" in params:          # E8: thinking off, no retries, timeout
+            kw["fast"] = True
+            if "timeout" in params:
+                kw["timeout"] = DEADLINE_S
+        if "retries" in params:
+            kw["retries"] = 0
+        return llm.complete_json(V2_SYS, user, _V2Out, **kw), ""
+    except OfflineCacheMiss:
+        return None, "offline"
+    except Exception as e:  # timeout or API error: no retry in the sync path
+        name = type(e).__name__
+        return None, "timeout" if "imeout" in name else f"error:{name}"
+
+
+def _verify(out: _V2Out, ev: list[dict], conn) -> tuple[list[dict], list[str]]:
+    """Keep only cited E-ids that exist and whose quote is really in the source chunk."""
+    by_id = {e["eid"]: e for e in ev}
+    cited = set(re.findall(r"\[(E\d+)\]", out.answer)) | set(out.used or [])
+    ok, bad = [], []
+    for eid in sorted(cited, key=lambda x: int(x[1:])):
+        e = by_id.get(eid)
+        if not e:
+            bad.append(eid); continue
+        if not e.get("chunk_id"):      # aggregate view row: context only, not a citable span
+            continue
+        row = conn.execute("SELECT text FROM chunk WHERE chunk_id=?", (e["chunk_id"],)).fetchone()
+        q = (e.get("quote") or "").strip()
+        if row and q and q[:80] in row[0]:
+            ok.append(e)
+        else:
+            bad.append(eid)
+    return ok, bad
+
+
+def answer(conn: sqlite3.Connection, question: str, log: bool = True) -> Answer:
+    t0 = time.perf_counter()
+    trace: dict = {"version": "v2", "stages_ms": {}, "llm_calls": 0}
+    lap = lambda k, t: trace["stages_ms"].__setitem__(k, round((time.perf_counter() - t) * 1000, 1))  # noqa: E731
+
+    t = time.perf_counter()
+    titles = _doc_titles(conn)
+    items, trace["sources"] = _collect_items(conn, question)
+    ev = _pack(items)
+    lap("collect", t)
+    trace["evidence"] = {"items": len(ev), "chars": sum(len(e["line"]) for e in ev)}
+
+    if not ev:
+        a = Answer(question=question, answer="문서에서 근거를 찾지 못했습니다.", status="UNKNOWN", tier="v2", trace=trace)
+    else:
+        t = time.perf_counter()
+        out, err = _call_llm(question, ev)
+        trace["llm_calls"] = 1
+        lap("llm", t)
+        if out is None:
+            top = ev[0]
+            msg = {"timeout": "응답 시간 초과로 근거만 제시합니다.", "offline": "오프라인 모드: 가장 관련 높은 근거입니다."}.get(
+                err, f"답변 생성 실패({err}). 가장 관련 높은 근거입니다.")
+            a = Answer(question=question, answer=f"{msg} {top['line'][:300]} [{top['eid']}]", status="PARTIAL",
+                       tier="v2", citations=[_cite(top, titles)], trace=trace | {"llm_error": err})
+        else:
+            t = time.perf_counter()
+            ok, bad = _verify(out, ev, conn)
+            lap("verify", t)
+            status = out.status if out.status in ("OK", "UNKNOWN", "CONFLICT", "PARTIAL") else "PARTIAL"
+            if status in ("OK", "CONFLICT") and (bad or not ok):
+                status = "PARTIAL"      # unverifiable citation → downgrade, never re-call
+            trace["citations"] = {"verified": [e["eid"] for e in ok], "dropped": bad}
+            a = Answer(question=question, answer=out.answer, status=status, tier="v2",
+                       citations=[_cite(e, titles) for e in ok], trace=trace)
+    a.trace["total_ms"] = round((time.perf_counter() - t0) * 1000, 1)
     if log:
+        _log_answer(conn, a)
+    return a
+
+
+def _cite(e: dict, titles: dict) -> Citation:
+    return Citation(doc_id=e["doc_id"], doc_title=titles.get(e["doc_id"], e["doc_id"]), page=e.get("page") or 0,
+                    chunk_id=e["chunk_id"], quote=(e.get("quote") or "")[:300], claim_id=e.get("claim_id"))
+
+
+def _log_answer(conn, a: Answer) -> None:
+    try:
         conn.execute(
             "INSERT INTO qa_log(question, tier, sql, answer, citations_json, trace_json) VALUES (?,?,?,?,?,?)",
             (a.question, a.tier, a.sql, a.answer, json.dumps([c.model_dump() for c in a.citations], ensure_ascii=False),
              json.dumps(a.trace | {"status": a.status}, ensure_ascii=False, default=str)),
         )
-        conn.commit()
-    return a
+    except sqlite3.Error:
+        pass
