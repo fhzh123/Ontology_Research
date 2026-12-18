@@ -192,7 +192,7 @@ def _tier2(conn, question: str) -> Optional[tuple[str, list[dict]]]:
 # ───────── main entry ─────────
 # ───────── v2: collect once, one LLM call, verify ─────────
 BUDGET_CHARS = int(os.getenv("KMS_V2_BUDGET_CHARS") or 8000)
-DEADLINE_S = float(os.getenv("KMS_V2_DEADLINE_S") or 2.6)   # LLM call timeout; total SLA is 3.0s
+DEADLINE_S = float(os.getenv("KMS_V2_DEADLINE_S") or 2.7)   # LLM call timeout; total SLA is 3.0s
 
 
 class _V2Out(BaseModel):
@@ -202,7 +202,8 @@ class _V2Out(BaseModel):
 
 
 V2_SYS = (
-    "너는 사내 문서 KMS의 답변기다. 주어진 근거(E번호)만 사용해 한국어로 짧고 정확하게 답한다. "
+    "너는 사내 문서 KMS의 답변기다. 주어진 근거(E번호)만 사용해 한국어로 답한다. "
+    "답은 핵심만 최대 3문장(목록이면 최대 5줄), 질문이 묻지 않은 부가정보는 쓰지 않는다. "
     "근거에 없으면 추측하지 말고 status=UNKNOWN. 일부만 답할 수 있으면 PARTIAL. "
     "근거끼리 값이 다르면 status=CONFLICT로 두 값을 출처와 함께 제시. "
     "'불가'는 근거가 명시적으로 불가·제외라고 할 때만. 단서·예외(단, ※)는 반드시 함께 전달. "
@@ -268,7 +269,7 @@ def _call_llm(question: str, ev: list[dict]) -> tuple[Optional[_V2Out], str]:
     llm = get_llm()
     user = f"질문: {question}\n\n근거:\n" + "\n".join(
         f"[{e['eid']}] ({e['doc_id']} p.{e['page']}) {e['line']}" for e in ev)
-    kw = {"max_tokens": 1200}   # thinking ON (pre-E8) eats into this budget
+    kw = {"max_tokens": 450}    # output length dominates latency (~180 tok/s after ~1s TTFT)
     try:
         import inspect
         params = inspect.signature(llm.complete_json).parameters
