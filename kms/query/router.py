@@ -119,12 +119,12 @@ def _fact_line(f: dict) -> str:
     cond = f" [단서: {f['condition_text']}]" if f.get("condition_text") else ""
     st = f" <{f['status']}>" if f.get("status") and f["status"] != "ACTIVE" else ""
     inh = f" (상속: {f['inherited_from']})" if f.get("inherited_from") else ""
-    return f"{f.get('subject_label')} — {f.get('prop_label') or f.get('prop_id')} → {obj}{unit}{scope}{cond}{st}{inh}"
+    return f"{f.get('subject_label')} — {f.get('property') or f.get('prop_id')} → {obj}{unit}{scope}{cond}{st}{inh}"
 
 
 def _fact_citations(f: dict, titles: dict) -> list[Citation]:
     out = []
-    for p in f.get("provenance", [])[:3]:
+    for p in f.get("sources", [])[:3]:
         out.append(Citation(doc_id=p["doc_id"], doc_title=titles.get(p["doc_id"], p["doc_id"]), page=p.get("page", 0),
                             chunk_id=p["chunk_id"], quote=p["quote"], claim_id=f.get("claim_id")))
     return out
