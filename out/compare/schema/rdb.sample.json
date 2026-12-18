@@ -1,0 +1,36 @@
+{
+  "schema_version": 1,
+  "generated_at": "2026-12-18T00:00:00",
+  "systems": {
+    "v1": {
+      "db": "out/v1_full/kms.db",
+      "tables": [{"name": "claim", "rows": 2064}, {"name": "entity", "rows": 865}, {"name": "onto_class", "rows": 60}],
+      "claim_status": {"ACTIVE": 1995, "CONFLICT": 67, "SUPERSEDED": 2},
+      "routes": {"NEW": 1761, "IDEMPOTENT_REPLAY": 89, "CORROBORATION": 0, "SPECIFICITY_OVERRIDE": 264, "SUPERSEDE": 2, "CONFLICT": 37},
+      "gate_decisions": {"source": "pipeline_run", "NEW": 1761, "REJECT:FAIL_SCHEMA": 112},
+      "rejections": {"total": 176, "by_reason": {"FAIL_SCHEMA": 112, "FAIL_VALUE_NOT_IN_QUOTE": 60, "FAIL_QUOTE_NOT_FOUND": 4}, "reject_rate": 0.0786},
+      "provenance": {"total": 2175, "verified": 2175, "verified_rate": 1.0, "by_role": {"PRIMARY": 2064, "CORROBORATION": 111}, "claims_with_multi_source": 90},
+      "claims_per_doc": [{"doc_id": "D01", "title": "문서 제목", "doc_type": "교육자료", "claims": 300, "chunks": 203}],
+      "entities": {
+        "total": 865, "zero_claim": 100, "zero_claim_rate": 0.1156,
+        "claims_per_entity": {"min": 0, "p50": 1, "mean": 2.4, "p90": 5, "max": 126},
+        "histogram": [{"bucket": "0", "n": 100}, {"bucket": "1", "n": 300}, {"bucket": "2-3", "n": 250}, {"bucket": "4-9", "n": 150}, {"bucket": "10+", "n": 65}],
+        "by_class": [{"class_id": "Market", "label_ko": "시장", "entities": 40, "claims": 200}]
+      },
+      "duplicate_suspects": {
+        "count": 12,
+        "examples": [{"norm_label": "정규장", "entities": [{"entity_id": "RegularSession:정규장", "class_id": "RegularSession", "label": "정규장", "claims": 5}, {"entity_id": "MainMarketSession:정규장", "class_id": "MainMarketSession", "label": "정규장", "claims": 3}]}]
+      },
+      "conflicts": {
+        "queue_total": 37, "open": 37, "claims_in_conflict_status": 67,
+        "examples": [{"conflict_id": 1, "subject": "정규장", "property": "시작시각", "scope": "", "reason": "functional prop ...",
+                      "existing": {"claim_id": "Cxxxxxxxxxx", "value": "09:00", "doc_id": "D01", "page": 3, "quote": "원문 인용"},
+                      "incoming": {"value": "08:00", "doc_id": "D08", "page": 5, "quote": "원문 인용"}}]
+      },
+      "views": [{"name": "v_fact", "rows": 2064, "columns": 26}],
+      "coverage": {"total": 27, "approved": 0},
+      "unresolved_aliases": 337
+    },
+    "v2": "<same shape as v1>"
+  }
+}
