@@ -14,8 +14,8 @@ from typing import Optional
 
 from pydantic import BaseModel, Field
 
-from ..llm import OfflineCacheMiss, get_llm
-from ..models import Answer, Citation
+from kms.llm import OfflineCacheMiss, get_llm
+from kms.models import Answer, Citation
 
 MAX_FACTS = 60
 MAX_CHUNKS = 8
@@ -102,7 +102,7 @@ def _best_quote(text: str, terms: list[str], width: int = 220) -> str:
 # ───────── tiers ─────────
 def _tier1_evidence(conn, question: str) -> tuple[list[dict], list[dict]]:
     try:
-        from ..store import tier1
+        from kms.store import tier1
     except ImportError:
         return [], []
     ents = tier1.find_entities(conn, question)[:4]
@@ -154,7 +154,7 @@ def _validate_sql(sql: str, views: set[str]) -> Optional[str]:
 
 def _tier2(conn, question: str) -> Optional[tuple[str, list[dict]]]:
     try:
-        from ..store import tier1
+        from kms.store import tier1
     except ImportError:
         return None
     views = {r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type='view' AND name LIKE 'v\\_%' ESCAPE '\\'")}

@@ -32,3 +32,13 @@ lookup 8, time 8, numeric 12, procedure 6, negative 8, compare 8, conflict 3, un
 
 ## 남은 일
 질의 라우터(Manager)가 `run_eval`에 연결되면 양성 CQ·UNKNOWN 게이트(목표 100%)를 이 세트로 측정하면 된다. D09/D10 OCR이 생기면 해외주식 업무매뉴얼 교차 문항을 추가할 수 있다. 계약 변경 요청 없음.
+
+## v1·v2 비교 리포트 (QA)
+- 스키마 샘플: `out/compare/schema/qa_v1.sample.json`, `qa_v2.sample.json`, `qualitative.sample.json`.
+- `kms/compare/qa.py` `build(out_dir)`가 `qa_<system>.json`과 `qualitative.json`을 쓴다. 지연은 시스템별 빈 캐시 디렉터리에서 잰 콜드 시간이고, 채점 모델은 `claude-sonnet-5-5`(공유 캐시)이다. 정성 루브릭 5항목은 모두 5가 좋으며 A/B 순서는 문항마다 섞는다.
+- 30청크 시험은 `build(out_dir, limit=3, dbs={"v1": ..., "v2": ...})`. 58문항 본 실행은 `build(Path("out/compare"))`이며 v2_full 이후에 한다.
+
+## v2 평가 (추가만)
+- `run_eval`은 문항별 `latency_ms`(answer_fn 벽시계), `within_3s`(3000ms, 예외는 실패), `llm_calls`(trace에 키가 있을 때만)와 요약 p50/p95·3초 이내 비율을 붙인다. 규칙 채점과 LLM 판정 시간은 시계 밖이다.
+- `kms/eval/compare.py`의 `compare({"v1", "v2", "company"})`가 같은 문항으로 표를 만들고 `out/eval/compare.json`·`compare.html`에 쓴다. 사내 시스템은 `HttpAnswerer(url, request_fields, response_fields)`. 엔드포인트는 호출자가 나중에 넣는다. 클라이언트 timeout 기본 30초는 전송 한계이고 3초 SLA가 아니다.
+- 회귀 게이트는 v1 LLM 정답 36개(`kms/eval/frozen_v1_ids.json`). `out/v1_full/eval/eval_result.json`이 있으면 그 파일의 `llm_correct == true`를 우선한다. 하나라도 빠지거나 `llm_correct`가 거짓이거나 판정 비트가 없으면 실패다. 규칙 통과 19/58은 게이트가 아니다.

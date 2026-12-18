@@ -6,7 +6,7 @@ import pytest
 from kms import llm as llm_mod
 from kms.config import get_settings
 from kms.models import ClaimCandidate, EntityRef, Evidence
-from kms.query.router import answer, retrieve_chunks
+from kms.v1.router import answer, retrieve_chunks
 from kms.store.closure import rebuild_closure
 from kms.store.db import connect, save_tbox
 from kms.store.gatekeeper import ingest_claim

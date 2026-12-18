@@ -22,6 +22,13 @@
 | `kms/eval/` `tests/eval/` | Engineer_5 | 골든 역량질문(CQ) 세트 + 평가 하네스 |
 | `kms/query/` `kms/cli.py` `docs/` | Manager | 질의 라우터(T1→T2 Text-to-SQL→T3 검색), CLI, 통합, 보고서 |
 
+## v1 / v2 분리 (2026-12-18)
+- `kms/v1/` = 동결된 v1(태그 `v1.0`): tbox, extractor, rules, canonical, router. **수정 금지.**
+- `kms/v2/` = v2. 파일별 담당은 `TASKS/V2_BUILD.md` 표를 따른다.
+- 버전 선택은 `kms/versions.py` `load(ver)`, CLI는 `--ver v1|v2`, 산출물은 `out/<ver>/`. v1 전체 빌드 원본은 `out/v1_full/`.
+- 공용 코어(ingest, store, llm, models, eval, viz, schema.sql)는 추가 변경만 허용한다. v1 캐시 키와 동작은 그대로 유지해야 한다.
+- 위 표의 `kms/extract/`, `kms/ontology/`, `kms/query/` 중 tbox, extractor, rules, canonical, router는 `kms/v1/`로 옮겼다. `kms/extract/util.py`, `kms/ontology/export.py`, `kms/ontology/quality.py`는 공용으로 남는다.
+
 ## 모듈 간 인터페이스 (함수 시그니처 고정)
 ```python
 # Engineer_3

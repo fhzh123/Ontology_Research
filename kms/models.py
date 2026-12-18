@@ -59,6 +59,9 @@ class OntoProperty(BaseModel):
 class TBox(BaseModel):
     classes: list[OntoClass]
     properties: list[OntoProperty]
+    domain_hint: str = ""
+    competency_questions: list[str] = Field(default_factory=list)
+    approval: Literal["", "APPROVED", "AUTO", "FALLBACK"] = ""
 
 
 # ───────── Extraction (E1 produces, E4 consumes) ─────────

@@ -1,0 +1,96 @@
+{
+  "kind": "qualitative",
+  "note": "스키마 샘플. 값은 가짜입니다. 점수는 모두 1~5이고 5가 좋습니다. unsupported 5는 근거 없는 문장이 없음입니다.",
+  "judge_model": "claude-sonnet-5-5",
+  "order_seed": 0,
+  "rubric": [
+    {"key": "accuracy", "label": "정확성", "min": 1, "max": 5, "high": "정답과 모순이 없다"},
+    {"key": "completeness", "label": "완결성", "min": 1, "max": 5, "high": "조건과 단서를 보존한다"},
+    {"key": "citation", "label": "인용 충실도", "min": 1, "max": 5, "high": "인용 문구가 주장을 뒷받침한다"},
+    {"key": "conciseness", "label": "간결성", "min": 1, "max": 5, "high": "필요한 말만 한다"},
+    {"key": "unsupported", "label": "근거 없는 내용 없음", "min": 1, "max": 5, "high": "근거 없는 문장이 없다"}
+  ],
+  "systems": {
+    "v1": {
+      "n_scored": 1,
+      "mean": {"accuracy": 3.0, "completeness": 2.0, "citation": 4.0, "conciseness": 4.0, "unsupported": 3.0}
+    },
+    "v2": {
+      "n_scored": 1,
+      "mean": {"accuracy": 5.0, "completeness": 5.0, "citation": 4.0, "conciseness": 4.0, "unsupported": 5.0}
+    }
+  },
+  "head_to_head": {"wins": {"v1": 0, "v2": 1}, "draws": 0, "ungraded": 0, "n": 1},
+  "items": [
+    {
+      "id": "CQ01",
+      "type": "lookup",
+      "difficulty": "easy",
+      "question": "국내 최초 대체거래소의 거래소명과 오픈일은 무엇인가?",
+      "presentation": [
+        {"label": "A", "system": "v2"},
+        {"label": "B", "system": "v1"}
+      ],
+      "winner_label": "A",
+      "winner": "v2",
+      "reason": "A가 거래소명과 오픈일을 모두 말했다.",
+      "scores": {
+        "v1": {"accuracy": 3, "completeness": 2, "citation": 4, "conciseness": 4, "unsupported": 3},
+        "v2": {"accuracy": 5, "completeness": 5, "citation": 4, "conciseness": 4, "unsupported": 5}
+      },
+      "answers": {
+        "v1": {
+          "answer": "넥스트레이드이며 2025년 3월에 열렸다.",
+          "status": "OK",
+          "tier": "T1-facts",
+          "citations": [
+            {"doc_id": "D01", "doc_title": "샘플 문서", "page": 1, "chunk_id": "D01:p001:001", "quote": "거래소명: 넥스트레이드(NXT)", "claim_id": "C1"}
+          ]
+        },
+        "v2": {
+          "answer": "넥스트레이드(NXT)이며 오픈일은 25.03.04이다.",
+          "status": "OK",
+          "tier": "v2",
+          "citations": [
+            {"doc_id": "D01", "doc_title": "샘플 문서", "page": 1, "chunk_id": "D01:p001:001", "quote": "25.03.04 대체거래소(ATS) 오픈", "claim_id": "C1"}
+          ]
+        }
+      },
+      "error": null
+    }
+  ],
+  "examples": {
+    "v2_better": [
+      {
+        "id": "CQ01",
+        "type": "lookup",
+        "question": "국내 최초 대체거래소의 거래소명과 오픈일은 무엇인가?",
+        "reason": "A가 거래소명과 오픈일을 모두 말했다.",
+        "margin": 7,
+        "scores": {
+          "v1": {"accuracy": 3, "completeness": 2, "citation": 4, "conciseness": 4, "unsupported": 3},
+          "v2": {"accuracy": 5, "completeness": 5, "citation": 4, "conciseness": 4, "unsupported": 5}
+        },
+        "answers": {
+          "v1": {
+            "answer": "넥스트레이드이며 2025년 3월에 열렸다.",
+            "status": "OK",
+            "tier": "T1-facts",
+            "citations": [
+              {"doc_id": "D01", "doc_title": "샘플 문서", "page": 1, "chunk_id": "D01:p001:001", "quote": "거래소명: 넥스트레이드(NXT)", "claim_id": "C1"}
+            ]
+          },
+          "v2": {
+            "answer": "넥스트레이드(NXT)이며 오픈일은 25.03.04이다.",
+            "status": "OK",
+            "tier": "v2",
+            "citations": [
+              {"doc_id": "D01", "doc_title": "샘플 문서", "page": 1, "chunk_id": "D01:p001:001", "quote": "25.03.04 대체거래소(ATS) 오픈", "claim_id": "C1"}
+            ]
+          }
+        }
+      }
+    ],
+    "v1_better": []
+  }
+}

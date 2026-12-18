@@ -9,6 +9,7 @@ from tempfile import NamedTemporaryFile
 
 _ASSETS = Path(__file__).parent
 _PREVIEW_LIMIT = 1_000
+_VERSIONS = {"v1", "v2"}
 _ENTIRE_TABLES = {
     "document", "chunk", "onto_class", "onto_property", "entity", "entity_alias",
     "claim", "claim_provenance", "conflict_queue", "rejected_claim",
@@ -65,9 +66,19 @@ def _snapshot(db_path: Path) -> dict:
 
 def build_viz(
     db_path: Path, out_dir: Path, quality: dict | None = None, eval: dict | None = None,
+    *, version: str | None = None,
 ) -> list[Path]:
-    """Generate index.html in out_dir without writing to the source database."""
-    snapshot = _snapshot(Path(db_path))
+    """Generate index.html from a read-only snapshot.
+
+    The standard v2 DB lives in out/v2. Pass version explicitly for a custom
+    v2 build directory.
+    """
+    db_path = Path(db_path)
+    if version is None:
+        version = "v2" if db_path.parent.name == "v2" else "v1"
+    if version not in _VERSIONS:
+        raise ValueError(f"Unsupported visualization version: {version!r}")
+    snapshot = _snapshot(db_path)
     snapshot.update(quality=quality, evaluation=eval)
     payload = json.dumps(snapshot, ensure_ascii=False, default=_json_default, separators=(",", ":"))
     # HTML parses script closing tags even in application/json script blocks.
@@ -81,6 +92,7 @@ def build_viz(
         ),
     }
     template = (_ASSETS / "index.html").read_text(encoding="utf-8")
+    template = template.replace("<!-- VERSION -->", version)
     for slot in ("STYLE", "SCRIPT"):
         template = template.replace(f"<!-- {slot} -->", assets[slot], 1)
     template = template.replace("<!-- DATA -->", assets["DATA"], 1)

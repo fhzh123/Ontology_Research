@@ -1,0 +1,694 @@
+{
+  "schema_version": "1.0",
+  "generated_at": "2026-12-18T20:40:00+09:00",
+  "system_order": ["v1", "v2"],
+  "systems": {
+    "v1": {
+      "label": "v1 (금융 시드)",
+      "db_path": "out/v1_full/kms.db",
+      "domain_hint": "",
+      "approval": "",
+      "root_class_id": "DomainConcept",
+      "metrics": {
+        "class_count": 6,
+        "origin_counts": {"seed": 4, "upper": 0, "induced": 2},
+        "property_count": 4,
+        "object_property_count": 2,
+        "datatype_property_count": 2,
+        "entity_count": 42,
+        "claim_count": 120,
+        "max_depth": 2,
+        "avg_branching_factor": 2.5,
+        "empty_class_count": 1,
+        "empty_class_ratio": 0.167,
+        "unused_property_count": 1,
+        "unused_property_ratio": 0.25,
+        "ontoclean_violations": 0,
+        "ontoclean_violation_items": [],
+        "relationship_richness": 0.286,
+        "inheritance_richness": 0.833,
+        "attribute_richness": 0.333
+      },
+      "classes": [
+        {
+          "class_id": "DomainConcept",
+          "label_ko": "업무개념",
+          "parent_id": null,
+          "depth": 0,
+          "rigidity": "rigid",
+          "origin": "seed",
+          "definition": "증권 매매·인증 업무 도메인의 최상위 클래스",
+          "entity_count": 0,
+          "entity_count_incl_subclasses": 42,
+          "claim_count": 0,
+          "children": ["Market", "TradingSession", "Charge"]
+        },
+        {
+          "class_id": "Market",
+          "label_ko": "시장",
+          "parent_id": "DomainConcept",
+          "depth": 1,
+          "rigidity": "rigid",
+          "origin": "seed",
+          "definition": "증권이 거래되는 시장",
+          "entity_count": 10,
+          "entity_count_incl_subclasses": 14,
+          "claim_count": 45,
+          "children": ["Exchange"]
+        },
+        {
+          "class_id": "Exchange",
+          "label_ko": "거래소",
+          "parent_id": "Market",
+          "depth": 2,
+          "rigidity": "rigid",
+          "origin": "seed",
+          "definition": "매매체결 기능을 제공하는 거래소",
+          "entity_count": 4,
+          "entity_count_incl_subclasses": 4,
+          "claim_count": 32,
+          "children": []
+        },
+        {
+          "class_id": "TradingSession",
+          "label_ko": "매매시간대",
+          "parent_id": "DomainConcept",
+          "depth": 1,
+          "rigidity": "rigid",
+          "origin": "seed",
+          "definition": "주문접수·체결 장 구분",
+          "entity_count": 18,
+          "entity_count_incl_subclasses": 18,
+          "claim_count": 50,
+          "children": []
+        },
+        {
+          "class_id": "Charge",
+          "label_ko": "비용·세금",
+          "parent_id": "DomainConcept",
+          "depth": 1,
+          "rigidity": "rigid",
+          "origin": "induced",
+          "definition": "수수료·세금 등 거래 비용",
+          "entity_count": 4,
+          "entity_count_incl_subclasses": 10,
+          "claim_count": 15,
+          "children": ["Fee"]
+        },
+        {
+          "class_id": "Fee",
+          "label_ko": "수수료",
+          "parent_id": "Charge",
+          "depth": 2,
+          "rigidity": "rigid",
+          "origin": "induced",
+          "definition": "증권사·거래소 수수료",
+          "entity_count": 6,
+          "entity_count_incl_subclasses": 6,
+          "claim_count": 20,
+          "children": []
+        }
+      ],
+      "class_tree": [
+        {
+          "class_id": "DomainConcept",
+          "label_ko": "업무개념",
+          "origin": "seed",
+          "rigidity": "rigid",
+          "entity_count": 0,
+          "entity_count_incl_subclasses": 42,
+          "claim_count": 0,
+          "children": [
+            {
+              "class_id": "Market",
+              "label_ko": "시장",
+              "origin": "seed",
+              "rigidity": "rigid",
+              "entity_count": 10,
+              "entity_count_incl_subclasses": 14,
+              "claim_count": 45,
+              "children": [
+                {
+                  "class_id": "Exchange",
+                  "label_ko": "거래소",
+                  "origin": "seed",
+                  "rigidity": "rigid",
+                  "entity_count": 4,
+                  "entity_count_incl_subclasses": 4,
+                  "claim_count": 32,
+                  "children": []
+                }
+              ]
+            },
+            {
+              "class_id": "TradingSession",
+              "label_ko": "매매시간대",
+              "origin": "seed",
+              "rigidity": "rigid",
+              "entity_count": 18,
+              "entity_count_incl_subclasses": 18,
+              "claim_count": 50,
+              "children": []
+            },
+            {
+              "class_id": "Charge",
+              "label_ko": "비용·세금",
+              "origin": "induced",
+              "rigidity": "rigid",
+              "entity_count": 4,
+              "entity_count_incl_subclasses": 10,
+              "claim_count": 15,
+              "children": [
+                {
+                  "class_id": "Fee",
+                  "label_ko": "수수료",
+                  "origin": "induced",
+                  "rigidity": "rigid",
+                  "entity_count": 6,
+                  "entity_count_incl_subclasses": 6,
+                  "claim_count": 20,
+                  "children": []
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "properties": [
+        {
+          "prop_id": "hasSession",
+          "label_ko": "매매시간대를 가진다",
+          "kind": "object",
+          "domain": "Market",
+          "range": "TradingSession",
+          "functional": false,
+          "transitive": false,
+          "origin": "seed",
+          "definition": "시장이 가지는 매매시간대",
+          "usage_count": 30
+        },
+        {
+          "prop_id": "hasCharge",
+          "label_ko": "비용·세금",
+          "kind": "object",
+          "domain": "Market",
+          "range": "Charge",
+          "functional": false,
+          "transitive": false,
+          "origin": "seed",
+          "definition": "시장에 적용되는 비용·세금",
+          "usage_count": 0
+        },
+        {
+          "prop_id": "startTime",
+          "label_ko": "시작시각",
+          "kind": "datatype",
+          "domain": "TradingSession",
+          "range": "xsd:time",
+          "functional": true,
+          "transitive": false,
+          "origin": "seed",
+          "definition": "구간 시작 시각",
+          "usage_count": 50
+        },
+        {
+          "prop_id": "rate",
+          "label_ko": "요율(%)",
+          "kind": "datatype",
+          "domain": "Charge",
+          "range": "xsd:decimal",
+          "functional": true,
+          "transitive": false,
+          "origin": "seed",
+          "definition": "수수료율·세율(%)",
+          "usage_count": 40
+        }
+      ]
+    },
+    "v2": {
+      "label": "v2 (상위 온톨로지)",
+      "db_path": "out/v2_full/kms.db",
+      "domain_hint": "증권사 주식 매매제도·해외주식 실무 및 전자인증 업무",
+      "approval": "AUTO",
+      "root_class_id": "Concept",
+      "metrics": {
+        "class_count": 7,
+        "origin_counts": {"seed": 0, "upper": 4, "induced": 3},
+        "property_count": 4,
+        "object_property_count": 2,
+        "datatype_property_count": 2,
+        "entity_count": 40,
+        "claim_count": 115,
+        "max_depth": 2,
+        "avg_branching_factor": 1.5,
+        "empty_class_count": 2,
+        "empty_class_ratio": 0.286,
+        "unused_property_count": 0,
+        "unused_property_ratio": 0.0,
+        "ontoclean_violations": 0,
+        "ontoclean_violation_items": [],
+        "relationship_richness": 0.25,
+        "inheritance_richness": 0.857,
+        "attribute_richness": 0.286
+      },
+      "classes": [
+        {
+          "class_id": "Concept",
+          "label_ko": "최상위개념",
+          "parent_id": null,
+          "depth": 0,
+          "rigidity": "rigid",
+          "origin": "upper",
+          "definition": "모든 상위 온톨로지 및 도메인 개념의 최상위 루트 클래스",
+          "entity_count": 0,
+          "entity_count_incl_subclasses": 40,
+          "claim_count": 0,
+          "children": ["Agent", "Schedule", "Quantity"]
+        },
+        {
+          "class_id": "Agent",
+          "label_ko": "주체·조직",
+          "parent_id": "Concept",
+          "depth": 1,
+          "rigidity": "rigid",
+          "origin": "upper",
+          "definition": "업무·규정의 주체",
+          "entity_count": 2,
+          "entity_count_incl_subclasses": 14,
+          "claim_count": 5,
+          "children": ["Exchange"]
+        },
+        {
+          "class_id": "Exchange",
+          "label_ko": "거래소",
+          "parent_id": "Agent",
+          "depth": 2,
+          "rigidity": "rigid",
+          "origin": "induced",
+          "definition": "증권 매매체결 거래소 기관",
+          "entity_count": 12,
+          "entity_count_incl_subclasses": 12,
+          "claim_count": 42,
+          "children": []
+        },
+        {
+          "class_id": "Schedule",
+          "label_ko": "일정·시간대",
+          "parent_id": "Concept",
+          "depth": 1,
+          "rigidity": "rigid",
+          "origin": "upper",
+          "definition": "시각·운영시간대·주기",
+          "entity_count": 0,
+          "entity_count_incl_subclasses": 16,
+          "claim_count": 0,
+          "children": ["TradingSession"]
+        },
+        {
+          "class_id": "TradingSession",
+          "label_ko": "매매시간대",
+          "parent_id": "Schedule",
+          "depth": 2,
+          "rigidity": "rigid",
+          "origin": "induced",
+          "definition": "거래소 장 구분 시간대",
+          "entity_count": 16,
+          "entity_count_incl_subclasses": 16,
+          "claim_count": 48,
+          "children": []
+        },
+        {
+          "class_id": "Quantity",
+          "label_ko": "수치·기준량",
+          "parent_id": "Concept",
+          "depth": 1,
+          "rigidity": "rigid",
+          "origin": "upper",
+          "definition": "금액·비율·기간·횟수 정량 기준",
+          "entity_count": 2,
+          "entity_count_incl_subclasses": 10,
+          "claim_count": 8,
+          "children": ["FeeRate"]
+        },
+        {
+          "class_id": "FeeRate",
+          "label_ko": "수수료율",
+          "parent_id": "Quantity",
+          "depth": 2,
+          "rigidity": "rigid",
+          "origin": "induced",
+          "definition": "거래 금액 대비 수수료 비율",
+          "entity_count": 8,
+          "entity_count_incl_subclasses": 8,
+          "claim_count": 28,
+          "children": []
+        }
+      ],
+      "class_tree": [
+        {
+          "class_id": "Concept",
+          "label_ko": "최상위개념",
+          "origin": "upper",
+          "rigidity": "rigid",
+          "entity_count": 0,
+          "entity_count_incl_subclasses": 40,
+          "claim_count": 0,
+          "children": [
+            {
+              "class_id": "Agent",
+              "label_ko": "주체·조직",
+              "origin": "upper",
+              "rigidity": "rigid",
+              "entity_count": 2,
+              "entity_count_incl_subclasses": 14,
+              "claim_count": 5,
+              "children": [
+                {
+                  "class_id": "Exchange",
+                  "label_ko": "거래소",
+                  "origin": "induced",
+                  "rigidity": "rigid",
+                  "entity_count": 12,
+                  "entity_count_incl_subclasses": 12,
+                  "claim_count": 42,
+                  "children": []
+                }
+              ]
+            },
+            {
+              "class_id": "Schedule",
+              "label_ko": "일정·시간대",
+              "origin": "upper",
+              "rigidity": "rigid",
+              "entity_count": 0,
+              "entity_count_incl_subclasses": 16,
+              "claim_count": 0,
+              "children": [
+                {
+                  "class_id": "TradingSession",
+                  "label_ko": "매매시간대",
+                  "origin": "induced",
+                  "rigidity": "rigid",
+                  "entity_count": 16,
+                  "entity_count_incl_subclasses": 16,
+                  "claim_count": 48,
+                  "children": []
+                }
+              ]
+            },
+            {
+              "class_id": "Quantity",
+              "label_ko": "수치·기준량",
+              "origin": "upper",
+              "rigidity": "rigid",
+              "entity_count": 2,
+              "entity_count_incl_subclasses": 10,
+              "claim_count": 8,
+              "children": [
+                {
+                  "class_id": "FeeRate",
+                  "label_ko": "수수료율",
+                  "origin": "induced",
+                  "rigidity": "rigid",
+                  "entity_count": 8,
+                  "entity_count_incl_subclasses": 8,
+                  "claim_count": 28,
+                  "children": []
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "properties": [
+        {
+          "prop_id": "hasSchedule",
+          "label_ko": "일정·시간대",
+          "kind": "object",
+          "domain": "Concept",
+          "range": "Schedule",
+          "functional": false,
+          "transitive": false,
+          "origin": "upper",
+          "definition": "운영시간대·마감기한·주기",
+          "usage_count": 26
+        },
+        {
+          "prop_id": "hasQuantity",
+          "label_ko": "수치·기준량",
+          "kind": "object",
+          "domain": "Concept",
+          "range": "Quantity",
+          "functional": false,
+          "transitive": false,
+          "origin": "upper",
+          "definition": "금액·비율·기간·횟수 기준",
+          "usage_count": 24
+        },
+        {
+          "prop_id": "startTime",
+          "label_ko": "시작시각",
+          "kind": "datatype",
+          "domain": "Schedule",
+          "range": "xsd:time",
+          "functional": true,
+          "transitive": false,
+          "origin": "upper",
+          "definition": "일정·시간대의 시작 시각",
+          "usage_count": 45
+        },
+        {
+          "prop_id": "value",
+          "label_ko": "수치 값",
+          "kind": "datatype",
+          "domain": "Quantity",
+          "range": "xsd:decimal",
+          "functional": true,
+          "transitive": false,
+          "origin": "upper",
+          "definition": "정량 기준의 숫자 값",
+          "usage_count": 20
+        }
+      ]
+    }
+  },
+  "alignment": {
+    "source_system": "v1",
+    "target_system": "v2",
+    "summary": {
+      "total_source_claims": 120,
+      "matched_source_claims": 92,
+      "total_overlap_pairs": 135,
+      "aligned_source_classes": 4
+    },
+    "by_source_class": [
+      {
+        "source_class": "TradingSession",
+        "source_label_ko": "매매시간대",
+        "source_origin": "seed",
+        "total_claims": 50,
+        "matched_claims": 44,
+        "top_targets": [
+          {
+            "target_class": "TradingSession",
+            "target_label_ko": "매매시간대",
+            "target_upper": "Schedule",
+            "pair_count": 48,
+            "ratio": 0.8
+          },
+          {
+            "target_class": "Exchange",
+            "target_label_ko": "거래소",
+            "target_upper": "Agent",
+            "pair_count": 12,
+            "ratio": 0.2
+          }
+        ]
+      },
+      {
+        "source_class": "Market",
+        "source_label_ko": "시장",
+        "source_origin": "seed",
+        "total_claims": 45,
+        "matched_claims": 30,
+        "top_targets": [
+          {
+            "target_class": "Exchange",
+            "target_label_ko": "거래소",
+            "target_upper": "Agent",
+            "pair_count": 32,
+            "ratio": 0.711
+          },
+          {
+            "target_class": "TradingSession",
+            "target_label_ko": "매매시간대",
+            "target_upper": "Schedule",
+            "pair_count": 13,
+            "ratio": 0.289
+          }
+        ]
+      },
+      {
+        "source_class": "Fee",
+        "source_label_ko": "수수료",
+        "source_origin": "induced",
+        "total_claims": 20,
+        "matched_claims": 18,
+        "top_targets": [
+          {
+            "target_class": "FeeRate",
+            "target_label_ko": "수수료율",
+            "target_upper": "Quantity",
+            "pair_count": 24,
+            "ratio": 0.8
+          },
+          {
+            "target_class": "Quantity",
+            "target_label_ko": "수치·기준량",
+            "target_upper": "Quantity",
+            "pair_count": 6,
+            "ratio": 0.2
+          }
+        ]
+      }
+    ],
+    "links": [
+      {
+        "source": "TradingSession",
+        "source_label_ko": "매매시간대",
+        "target": "TradingSession",
+        "target_label_ko": "매매시간대",
+        "value": 48,
+        "ratio": 0.8
+      },
+      {
+        "source": "TradingSession",
+        "source_label_ko": "매매시간대",
+        "target": "Exchange",
+        "target_label_ko": "거래소",
+        "value": 12,
+        "ratio": 0.2
+      },
+      {
+        "source": "Market",
+        "source_label_ko": "시장",
+        "target": "Exchange",
+        "target_label_ko": "거래소",
+        "value": 32,
+        "ratio": 0.711
+      },
+      {
+        "source": "Fee",
+        "source_label_ko": "수수료",
+        "target": "FeeRate",
+        "target_label_ko": "수수료율",
+        "value": 24,
+        "ratio": 0.8
+      }
+    ]
+  },
+  "coverage": {
+    "primary_pair": ["v1", "v2"],
+    "overall": {
+      "v1->v2": {
+        "source_system": "v1",
+        "target_system": "v2",
+        "covered_claims": 92,
+        "total_claims": 120,
+        "claim_ratio": 0.767,
+        "covered_spans": 98,
+        "total_spans": 125,
+        "span_ratio": 0.784,
+        "common_chunk_covered_claims": 92,
+        "common_chunk_total_claims": 105,
+        "common_chunk_claim_ratio": 0.876
+      },
+      "v2->v1": {
+        "source_system": "v2",
+        "target_system": "v1",
+        "covered_claims": 95,
+        "total_claims": 115,
+        "claim_ratio": 0.826,
+        "covered_spans": 96,
+        "total_spans": 118,
+        "span_ratio": 0.814,
+        "common_chunk_covered_claims": 95,
+        "common_chunk_total_claims": 102,
+        "common_chunk_claim_ratio": 0.931
+      }
+    },
+    "chunk_overlap": {
+      "shared_chunks": 24,
+      "source_only_chunks": 4,
+      "target_only_chunks": 2
+    },
+    "by_document": [
+      {
+        "doc_id": "D01",
+        "title": "KRX 매매제도",
+        "systems": {
+          "v1": {"claims": 70, "spans": 74},
+          "v2": {"claims": 68, "spans": 70}
+        },
+        "pairs": {
+          "v1->v2": {"covered_claims": 56, "total_claims": 70, "claim_ratio": 0.8, "covered_spans": 60, "total_spans": 74, "span_ratio": 0.811},
+          "v2->v1": {"covered_claims": 58, "total_claims": 68, "claim_ratio": 0.853, "covered_spans": 59, "total_spans": 70, "span_ratio": 0.843}
+        }
+      },
+      {
+        "doc_id": "D02",
+        "title": "NXT 매매제도",
+        "systems": {
+          "v1": {"claims": 50, "spans": 51},
+          "v2": {"claims": 47, "spans": 48}
+        },
+        "pairs": {
+          "v1->v2": {"covered_claims": 36, "total_claims": 50, "claim_ratio": 0.72, "covered_spans": 38, "total_spans": 51, "span_ratio": 0.745},
+          "v2->v1": {"covered_claims": 37, "total_claims": 47, "claim_ratio": 0.787, "covered_spans": 37, "total_spans": 48, "span_ratio": 0.771}
+        }
+      }
+    ]
+  },
+  "analysis": {
+    "source": "llm",
+    "model": "claude-sonnet-5-5",
+    "summary": "샘플 정성 소견: v2는 도메인 중립 상위 온톨로지 위에 코퍼스 맞춤형 클래스를 자동 유도해 확장성과 일관성을 높인 반면, 상위 추상 계층 도입으로 일부 미인스턴스 추상 클래스가 생기는 트레이드오프가 있습니다.",
+    "findings": [
+      {
+        "id": "F1",
+        "topic": "도메인 중립성과 이식성",
+        "advantage": "v2는 금융 시드 없이 13개 상위 클래스에서 도메인 개념을 유도하므로 인사·법무 등 타 도메인에 코드 수정 없이 적용 가능합니다.",
+        "weakness": "v1처럼 사전 검증된 금융 특화 세부 속성(호가단위·증거금률 등)이 초기부터 고정되지 않아 프롬프트/승인 품질에 의존합니다.",
+        "evidence_example": "v1은 Market/Exchange/TickSize 등 26개 금융 시드를 하드코딩하나, v2는 Concept→Agent→Exchange, Concept→Quantity→FeeRate 형태로 유도됨."
+      },
+      {
+        "id": "F2",
+        "topic": "계층 구조의 일관성 및 OntoClean 정합성",
+        "advantage": "v2는 모든 도메인 클래스가 상위 카테고리 아래에 배치되어 트리 가독성이 높고 OntoClean 위반이 0건으로 유지됩니다.",
+        "weakness": "상위 추상 클래스(Concept, Schedule 등) 자체에 직접 인스턴스가 붙지 않아 빈 클래스 비율이 소폭 높아질 수 있습니다.",
+        "evidence_example": "v2의 Schedule 클래스는 직접 엔티티 0건이나 하위 TradingSession에 16건이 집계됨."
+      },
+      {
+        "id": "F3",
+        "topic": "속성 재사용성과 스키마 간결성",
+        "advantage": "v2는 value/unit/startTime/hasQuantity 같은 상위 공통 속성을 재사용해 미사용 속성 비율을 낮춥니다.",
+        "weakness": "도메인 전용 속성명(limitPct, settlementDays 등) 대신 범용 value+unit을 쓰면 SQL 조회 시 클래스/단위 조건이 추가로 필요합니다.",
+        "evidence_example": "v1의 rate/limitPct/marginRate가 v2에서는 Quantity.value + unit 속성으로 통합됨."
+      },
+      {
+        "id": "F4",
+        "topic": "클래스 대응의 수렴도",
+        "advantage": "핵심 업무 개념(매매시간대, 거래소, 수수료)은 v1과 v2 사이에 70~80% 이상 높은 대응 비율로 수렴합니다.",
+        "weakness": "v1에서 Market과 Exchange로 나뉜 개념이 v2에서는 단일 Exchange(Agent 하위) 또는 Location 하위로 재분류되는 경계가 존재합니다.",
+        "evidence_example": "v1 Market 클레임의 71.1%가 v2 Exchange로, 28.9%가 TradingSession으로 대응됨."
+      },
+      {
+        "id": "F5",
+        "topic": "원문 구간 커버리지 균형",
+        "advantage": "v1과 v2가 공통으로 덮는 원문 스팬 비율이 약 78~82%로 핵심 사실 추출 재현력이 안정적으로 유지됩니다.",
+        "weakness": "표·단서 조항이 밀집된 문서에서는 한쪽 버전만 추출한 잔여 구간이 약 15~20% 발생하므로 추출기 보강이 필요합니다.",
+        "evidence_example": "D01은 양방향 커버리지 80~85%인 반면, D02는 72~79%로 상대적 격차가 관찰됨."
+      }
+    ]
+  }
+}
