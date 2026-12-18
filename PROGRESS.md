@@ -14,8 +14,8 @@
 | 엔지니어 | 터미널 | 에이전트 | 과제 파일 | 상태 |
 |---|---|---|---|---|
 | Engineer_1 | t4y | claude | TASKS/E1_extract.md (TBox, 추출, 정규화, TTL/SHACL, 품질) | 배정 |
-| Engineer_2 | t4z | claude | TASKS/E4_store.md (DB, gatekeeper, 뷰, Tier-1) | 배정 |
-| Engineer_3 | t51 | codex | TASKS/E3_ingest.md (PDF→청크, OCR) | 배정 |
+| Engineer_2 | t4z | claude | TASKS/E4_store.md + E2_followup.md | ✅ 머지됨 |
+| Engineer_3 | t51 | codex | TASKS/E3_ingest.md (PDF→청크, OCR) | ✅ 머지됨 (1243청크, OCR필요 35쪽) |
 | Engineer_4 | t52 | codex | TASKS/E2_viz.md (HTML 시각화; 5h 한도 13%라 1:51PM 리셋 후 본격) | 배정 |
 | Engineer_5 | t55 | grok | TASKS/E5_eval.md (골든 CQ, 평가) | 배정 |
 | Manager | t50 | claude | kms/query 라우터, kms/cli.py, 통합/머지, docs/ 아키텍처 보고서 HTML | 진행 |
@@ -33,3 +33,4 @@
 
 ## 로그
 - 계약 작성 및 커밋, 엔지니어 배정.
+- E2(store, README, router 테스트), E3(ingest) 머지. 전체 테스트 통과. docs/build_report.py + report_template.html 작성.
