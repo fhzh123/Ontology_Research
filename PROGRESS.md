@@ -23,7 +23,7 @@
 ## 체크리스트
 - [x] 계약(CONTRACT.md, schema.sql, models.py, llm.py, config.py) 커밋
 - [x] 엔지니어 배정 전송 (E2↔E4 스왑: E4 codex 5h 한도 부족)
-- [ ] Manager: query router + cli
+- [x] Manager: query router(kms/query/router.py) + cli(kms/cli.py) — offline 스모크 통과
 - [ ] 머지: E3 → E4 → E1 → E5 → E2
 - [ ] offline end-to-end 빌드 (`kms build`)
 - [ ] API 키로 실제 빌드 + OCR
