@@ -140,3 +140,63 @@ def test_incremental_rebuild_only_touches_dirty_entity():
     t = "\n".join(g["text"] for g in cards.get_cards(conn, ["Policy:annual"]))
     assert "(근속 1년 이상): 20일" in t and "(근속 1년 이상): 15일" not in t
     assert cards.build_cards(conn, []) == 0
+
+
+# ── object property carrying a literal (FAIL_SCHEMA sample from out/v2 build) ──
+def _snapshot_db():
+    snap = json.loads((pathlib.Path(__file__).parent / "fixtures" / "tbox_snapshot.json").read_text())
+    conn = sqlite3.connect(":memory:")
+    conn.executescript((ROOT / "kms" / "schema.sql").read_text())
+    for cid, lab, par in snap["classes"]:
+        conn.execute("INSERT INTO onto_class(class_id,label_ko) VALUES (?,?)", (cid, lab))
+    for cid, lab, par in snap["classes"]:
+        conn.execute("UPDATE onto_class SET parent_id=? WHERE class_id=?", (par, cid))
+    for pid, lab, kind, dom, rng in snap["props"]:
+        conn.execute("INSERT INTO onto_property(prop_id,label_ko,kind,domain,range) VALUES (?,?,?,?,?)", (pid, lab, kind, dom, rng))
+    return conn
+
+
+def _rejected():
+    rows = json.loads((pathlib.Path(__file__).parent / "fixtures" / "fail_schema.json").read_text())
+    return [ExtractionResult(claims=[ClaimCandidate.model_validate(r)]) for r in rows]
+
+
+def test_split_object_literal_claims():
+    conn = _snapshot_db()
+    results = _rejected()
+    before = {i: r.claims[0].model_copy(deep=True) for i, r in enumerate(results)}
+    canonicalize(results, conn)
+    for i, r in enumerate(results):
+        orig = before[i]
+        if orig.prop_id not in ("hasQuantity", "hasSchedule"):
+            assert len(r.claims) == 1 and r.claims[0].value_text == orig.value_text    # other object props untouched
+            continue
+        obj_claim, *data = r.claims
+        assert obj_claim.prop_id == orig.prop_id and obj_claim.object is not None
+        assert obj_claim.value_text is None and obj_claim.value_num is None and obj_claim.unit is None
+        assert obj_claim.scope == orig.scope
+        assert data, "literal must move to a data claim"
+        for d in data:
+            assert d.object is None and d.subject.entity_id == obj_claim.object.entity_id
+            assert d.evidence == orig.evidence                                               # evidence copied unchanged
+            assert d.prop_id in ("value", "unit", "startTime", "endTime", "duration")
+        props = {d.prop_id: d for d in data}
+        if orig.prop_id == "hasQuantity" and orig.value_num is not None:
+            assert props["value"].value_num == orig.value_num and props["value"].unit == orig.unit
+        if orig.prop_id == "hasSchedule" and "~" in (orig.value_text or ""):
+            a, b = orig.value_text.split("~")
+            assert props["startTime"].value_text == a and props["endTime"].value_text == b
+    # minted entities are real rows, so the gatekeeper's object/subject FK holds
+    assert conn.execute("SELECT count(*) FROM entity WHERE class_id IN ('Schedule','Quantity','LimitAmount','FeeRate')").fetchone()[0] >= 4
+
+
+def test_split_clock_time_and_duration():
+    conn = _snapshot_db()
+    ev = Evidence(chunk_id="D01:p001:001", quote="① 신청 후 3일 이내")
+    mk = lambda **kw: ExtractionResult(claims=[ClaimCandidate(subject=EntityRef(label="신청", class_id="Concept"), prop_id="hasSchedule",
+                                                              evidence=ev, **kw)])
+    r1 = mk(object=EntityRef(label="신청기한", class_id="Schedule"), value_text="3일", value_num=3, unit="일")
+    canonicalize([r1], conn)
+    d = {c.prop_id: c for c in r1.claims}
+    assert d["duration"].value_text == "3일" and d["duration"].subject.label == "신청기한"
+    assert r1.claims[0].value_text is None

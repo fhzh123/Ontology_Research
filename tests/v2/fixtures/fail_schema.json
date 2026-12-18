@@ -1,0 +1,188 @@
+[
+ {
+  "subject": {
+   "label": "원화주문설정금",
+   "class_id": "Concept",
+   "canonical_label": "원화주문설정금",
+   "entity_id": "Concept:원화주문설정금"
+  },
+  "prop_id": "hasSchedule",
+  "object": {
+   "label": "(수) 08:20 경 달러 환전",
+   "class_id": "Schedule",
+   "canonical_label": "(수) 08:20 경 달러 환전",
+   "entity_id": "Schedule:수_0820_경_달러_환전"
+  },
+  "value_text": "08:20",
+  "value_num": null,
+  "unit": null,
+  "scope": "미국주식 원화주문서비스 CASE 2",
+  "condition_text": null,
+  "valid_from": null,
+  "valid_to": null,
+  "evidence": {
+   "chunk_id": "D04:p015:008",
+   "quote": "⑤(수) 08:20 경원화주문설정금→ 달러환전"
+  },
+  "confidence": 0.6,
+  "extractor": "llm:claude-sonnet-5-5"
+ },
+ {
+  "subject": {
+   "label": "오전 동시호가",
+   "class_id": "MarketSession",
+   "canonical_label": "오전 동시호가",
+   "entity_id": "MarketSession:오전_동시호가"
+  },
+  "prop_id": "hasSchedule",
+  "object": null,
+  "value_text": "10:00~10:30",
+  "value_num": null,
+  "unit": null,
+  "scope": "오전 동시호가",
+  "condition_text": null,
+  "valid_from": null,
+  "valid_to": null,
+  "evidence": {
+   "chunk_id": "D05:p001:003",
+   "quote": "오전 동시호가 10:00~10:30"
+  },
+  "confidence": 0.6,
+  "extractor": "llm:claude-sonnet-5-5"
+ },
+ {
+  "subject": {
+   "label": "오전장",
+   "class_id": "MarketSession",
+   "canonical_label": "오전장",
+   "entity_id": "MarketSession:오전장"
+  },
+  "prop_id": "hasSchedule",
+  "object": null,
+  "value_text": "10:30~13:00",
+  "value_num": null,
+  "unit": null,
+  "scope": "오전장",
+  "condition_text": null,
+  "valid_from": null,
+  "valid_to": null,
+  "evidence": {
+   "chunk_id": "D05:p001:003",
+   "quote": "오전장 10:30~13:00"
+  },
+  "confidence": 0.6,
+  "extractor": "llm:claude-sonnet-5-5"
+ },
+ {
+  "subject": {
+   "label": "주권 호가 단위",
+   "class_id": "TradingSystem",
+   "canonical_label": "주권 호가 단위",
+   "entity_id": "TradingSystem:주권_호가_단위"
+  },
+  "prop_id": "hasQuantity",
+  "object": {
+   "label": "호가 단위 1원",
+   "class_id": "LimitAmount",
+   "canonical_label": "호가 단위 1원",
+   "entity_id": "LimitAmount:호가_단위_1원"
+  },
+  "value_text": null,
+  "value_num": 1.0,
+  "unit": "원",
+  "scope": "주권 가격 2천원미만",
+  "condition_text": null,
+  "valid_from": null,
+  "valid_to": null,
+  "evidence": {
+   "chunk_id": "D01:p006:002",
+   "quote": "|**2천원미만**|1원|"
+  },
+  "confidence": 0.8,
+  "extractor": "llm:claude-sonnet-5-5"
+ },
+ {
+  "subject": {
+   "label": "주권 호가 단위",
+   "class_id": "TradingSystem",
+   "canonical_label": "주권 호가 단위",
+   "entity_id": "TradingSystem:주권_호가_단위"
+  },
+  "prop_id": "hasQuantity",
+  "object": {
+   "label": "호가 단위 5원",
+   "class_id": "LimitAmount",
+   "canonical_label": "호가 단위 5원",
+   "entity_id": "LimitAmount:호가_단위_5원"
+  },
+  "value_text": null,
+  "value_num": 5.0,
+  "unit": "원",
+  "scope": "주권 가격 2천원이상~5천원미만",
+  "condition_text": null,
+  "valid_from": null,
+  "valid_to": null,
+  "evidence": {
+   "chunk_id": "D01:p006:002",
+   "quote": "|**2천원이상~5천원미만**|5원|"
+  },
+  "confidence": 0.8,
+  "extractor": "llm:claude-sonnet-5-5"
+ },
+ {
+  "subject": {
+   "label": "주권 호가 단위",
+   "class_id": "TradingSystem",
+   "canonical_label": "주권 호가 단위",
+   "entity_id": "TradingSystem:주권_호가_단위"
+  },
+  "prop_id": "hasQuantity",
+  "object": {
+   "label": "호가 단위 10원",
+   "class_id": "LimitAmount",
+   "canonical_label": "호가 단위 10원",
+   "entity_id": "LimitAmount:호가_단위_10원"
+  },
+  "value_text": null,
+  "value_num": 10.0,
+  "unit": "원",
+  "scope": "주권 가격 5천원이상~2만원미만",
+  "condition_text": null,
+  "valid_from": null,
+  "valid_to": null,
+  "evidence": {
+   "chunk_id": "D01:p006:002",
+   "quote": "|**5천원이상~2만원미만**|10원|"
+  },
+  "confidence": 0.8,
+  "extractor": "llm:claude-sonnet-5-5"
+ },
+ {
+  "subject": {
+   "label": "해외주식 배당",
+   "class_id": "Object",
+   "canonical_label": "해외주식 배당",
+   "entity_id": "Object:해외주식_배당"
+  },
+  "prop_id": "hasCondition",
+  "object": {
+   "label": "배당취소",
+   "class_id": "ExceptionCase",
+   "canonical_label": "배당취소",
+   "entity_id": "ExceptionCase:배당취소"
+  },
+  "value_text": "고객이 배당수령을 위해 기준일까지 보유하였더라도 현지 지급일 전 해당 배당이 고지 없이 취소될 수 있음",
+  "value_num": null,
+  "unit": null,
+  "scope": "해외주식 배당",
+  "condition_text": null,
+  "valid_from": null,
+  "valid_to": null,
+  "evidence": {
+   "chunk_id": "D03:p009:002",
+   "quote": "현지지급일전해당배당이고지없이취소될수있습니다."
+  },
+  "confidence": 0.75,
+  "extractor": "llm:claude-sonnet-5-5"
+ }
+]

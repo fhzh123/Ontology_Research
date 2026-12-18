@@ -17,7 +17,8 @@ _SYSTEM = """당신은 {domain} 문서에서 사실(claim)을 추출하는 정�
 5. 포함관계(예: B 는 A 의 일부·하위 항목)는 part_of 에 [자식 '{{class_id}}:{{label}}', 부모 '{{class_id}}:{{label}}'] 로 쓴다.
 6. subject/object 의 class_id 는 TBox 에 있는 것만. scope 는 짧은 한정어(없으면 빈 문자열).
 7. 표는 행 단위로: 열 헤더·첫 열(행 라벨)이 주체/속성/한정어를 정한다. 같은 표의 다른 행·열 값을 섞지 않는다.
-8. 근거 없는 사실은 만들지 않는다. 추출할 것이 없으면 빈 목록."""
+8. object 속성(hasQuantity·hasSchedule 등)의 클레임에는 value_text/value_num/unit 을 넣지 않는다. 수치·일정은 object 엔티티(Quantity·Schedule 계열)를 두고 그 엔티티의 value/unit, startTime/endTime/duration 클레임으로 따로 낸다(evidence 동일).
+9. 근거 없는 사실은 만들지 않는다. 추출할 것이 없으면 빈 목록."""
 
 _DEFAULT_DOMAIN = "업무 규정·매뉴얼"
 
