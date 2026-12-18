@@ -10,30 +10,49 @@ pip install -r requirements.txt
 cp .env.example .env   # 값은 선택. 비워두면 offline 모드
 ```
 
-## 실행
+## 실행 (`--ver v1|v2`, 기본 `v1`)
+모든 CLI 서브커맨드는 `--ver {v1,v2}` 플래그를 받으며, `KMS_OUT_DIR`을 별도로 지정하지 않으면 버전별로 `out/v1/`, `out/v2/`에 산출물을 분리 저장한다.
+
 ```bash
-python -m kms.cli build [--reset] [--no-ocr] [--limit-chunks N]   # PDF 적재 → TBox → 클레임 추출/게이트 → 뷰 → TTL
-python -m kms.cli ask "정규장 시작 시각은?"                          # 질의 (T1 사실 → T2 Text-to-SQL → T3 검색)
-python -m kms.cli eval                                              # 골든 질문 평가
-python -m kms.cli viz                                               # 정적 HTML 탐색기 생성
+# v1 (기본값, 동결 기준선)
+python -m kms.cli build [--reset] [--no-ocr] [--limit-chunks N] [--ver v1]   # PDF 적재 → TBox → 클레임 추출/게이트 → 뷰 → TTL
+python -m kms.cli ask "정규장 시작 시각은?" [--ver v1]                        # 질의 (T1 사실 → T2 Text-to-SQL → T3 검색)
+python -m kms.cli eval [--ver v1]                                            # 골든 질문 평가
+python -m kms.cli viz [--ver v1]                                             # 정적 HTML 탐색기 생성
+
+# v2 (도메인 중립 TBox + 3초 목표 단일 LLM 호출 라우터)
+python -m kms.cli build --reset --limit-chunks 30 --ver v2
+python -m kms.cli ask "정규장 시작 시각은?" --ver v2
+python -m kms.cli eval --ver v2
+python -m kms.cli viz --ver v2
 ```
 
-## 산출물 (`KMS_OUT_DIR`, 기본 `out/`, git 미추적)
+## 버전 비교 (`v1` vs `v2`)
+| 구분 | `v1` (`kms/v1/`, 기본값 · 동결) | `v2` (`kms/v2/`) |
+|---|---|---|
+| TBox / 도메인 | 금융(증권) 시드 TBox + LLM 확장, 증권 별칭·문서 규칙 내장 | 도메인 중립 상위 온톨로지 + 코퍼스 기반 TBox 유도(인사·휴가 규정 등 범용, 별칭 팩 선택 분리) |
+| 질의 라우터 | 3단계 순차 폴백(T1 사실 → T2 자유 Text-to-SQL → T3 검색), LLM 최대 4회 직렬 호출 | 결정론 일괄 근거 수집(속성 인지 사실·엔티티 서브카드·충돌·인접 확장 청크) + LLM 1회 호출(`fast=True`) + 인용 검증 |
+| 응답 지연 / LLM 옵션 | 기본 호출(thinking 기본값, SDK/JSON 재시도 활성) | 3초 이내 목표: `fast=True`(thinking OFF, SDK·JSON 재시도 0회, `timeout` 마감시각), 검증 실패 시 재호출 없이 `PARTIAL` 강등 |
+| 산출물 경로 | `out/v1/` (전체 빌드 보존본: `out/v1_full/`) | `out/v2/` (TBox 제안·승인 파일 `tbox_proposal.json` / `tbox_approved.json` 포함) |
+
+## 산출물 (`KMS_OUT_DIR`, 기본 `out/<ver>/`, git 미추적)
 | 경로 | 내용 |
 |---|---|
-| `out/kms.db` | SQLite KMS (문서·청크·TBox·클레임·출처·충돌 큐·시맨틱 뷰) |
-| `out/ontology/*.ttl` | ontology / abox / shapes |
-| `out/viz/*.html` | 온톨로지 그래프, RDB, 출처, QA 탐색기 |
-| `out/eval/*.json` | 평가 결과 |
+| `out/<ver>/kms.db` | SQLite KMS (문서·청크·TBox·클레임·출처·충돌 큐·시맨틱 뷰) |
+| `out/<ver>/ontology/*.ttl` | ontology / abox / shapes |
+| `out/<ver>/viz/*.html` | 온톨로지 그래프, RDB, 출처, QA 탐색기 |
+| `out/<ver>/eval/*.json` | 평가 결과 |
 
 ## 디렉터리
 | 경로 | 역할 |
 |---|---|
-| `kms/ingest/` | PDF 파싱, OCR, 청크, FTS |
-| `kms/extract/`, `kms/ontology/` | TBox 시드/유도, 클레임 추출, 별칭 정규화, TTL/SHACL, 품질지표 |
+| `kms/v1/` | 동결된 v1 파이프라인 (TBox, 추출, 규칙, 정규화, 3-Tier 라우터) |
+| `kms/v2/` | v2 파이프라인 (상위 온톨로지·코퍼스 TBox, 범용 추출·규칙·카드, 일괄 근거 수집, 단일 호출 라우터) |
+| `kms/versions.py` | `--ver v1\|v2` 버전 로더 |
+| `kms/ingest/` | PDF 파싱, OCR, 청크, FTS (공용 코어) |
+| `kms/extract/`, `kms/ontology/` | 추출 유틸, TTL/SHACL 내보내기, 품질지표 (공용 코어) |
 | `kms/store/` | DB, Gatekeeper(스팬 검증 + 6분류 라우팅), closure, 시맨틱 뷰, Tier-1 조회 |
-| `kms/query/` | 질의 라우터 |
-| `kms/eval/` | 평가 하네스 |
+| `kms/eval/` | 평가 하네스 및 버전/사내 시스템 비교 (`compare.py`) |
 | `viz/` | HTML 탐색기 |
 | `tests/` | pytest (`pytest tests`) |
 
