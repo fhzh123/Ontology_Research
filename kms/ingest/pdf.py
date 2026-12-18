@@ -21,6 +21,7 @@ class Parsed:
     chunks: list[Chunk]
     full_text: str
     needs_ocr: list[int]
+    table_count: int
 
 
 def identify(path):
@@ -119,7 +120,7 @@ def read_pdf(path: Path, ocr=False) -> Parsed:
     doc_id, title = identify(path)
     doc_type, _, topic = title.removesuffix("_테스트용").partition("_")
     pages, chunks, sections, needs = [], [], [], []
-    offset = 0
+    offset = table_count = 0
     with pymupdf.open(path) as pdf:
         doc = Document(doc_id=doc_id, title=title, filename=path.name, path=str(path),
                        doc_type=doc_type, topic=topic or None, page_count=len(pdf),
@@ -139,6 +140,8 @@ def read_pdf(path: Path, ocr=False) -> Parsed:
             texts = []
             seq = 0
             for kind, text in parts:
+                if kind == "table":
+                    table_count += 1
                 if texts:
                     offset += 1
                 texts.append(text)
@@ -152,7 +155,7 @@ def read_pdf(path: Path, ocr=False) -> Parsed:
                     offset += len(piece)
             pages.append("\n".join(texts))
             offset += len(SEPARATOR)
-    return Parsed(doc, chunks, SEPARATOR.join(pages), needs)
+    return Parsed(doc, chunks, SEPARATOR.join(pages), needs, table_count)
 
 
 def parse_pdf(path: Path) -> tuple[Document, list[Chunk]]:
