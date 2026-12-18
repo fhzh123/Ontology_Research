@@ -1,5 +1,5 @@
 # 공통 시작 절차 (모든 엔지니어)
-1. 당신의 worktree: `/Users/selectstar/Github/.worktrees/Ontology_Research-Engineer_N` (N=본인 번호). 여기서만 작업.
+1. 당신의 worktree: `/Users/selectstar/Github/.worktrees/Ontology_Engineering-Engineer_N` (N=본인 번호). 여기서만 작업.
 2. `git merge Manager` 로 계약 파일(CONTRACT.md, kms/schema.sql, kms/models.py, kms/llm.py, kms/config.py)을 받는다.
 3. `CONTRACT.md` 전부 읽기. 연구보고서는 필요한 절만 읽는다(경로는 CONTRACT에).
 4. Python: `/Users/selectstar/Github/Ontology_Research/.venv/bin/python` (pytest도 이 venv의 것).

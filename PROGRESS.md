@@ -2,6 +2,7 @@
 
 > 크레딧이 끊기면: 이 파일 → CONTRACT.md → 각 엔지니어 worktree의 `notes/ENGINEER_N.md` 순서로 읽고 재개.
 > 엔지니어 상태: `hc ls --table` (Manager=t50, E1=t4y, E2=t4z, E3=t51, E4=t52, E5=t55)
+> 경로: `/Users/selectstar/Github/.worktrees/Ontology_Engineering-{Manager,Engineer_N}` (2026-12-18 이름 변경, 옛 Ontology_Research-* 경로는 심볼릭 링크로 유지)
 
 ## 결정 사항
 - DB = SQLite(FTS5 trigram). Postgres 없음. EXCLUDE/bitemporal → gatekeeper 코드 + valid_from/to.

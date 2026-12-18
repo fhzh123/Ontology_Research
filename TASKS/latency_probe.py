@@ -1,7 +1,7 @@
 """Measure end-to-end latency of kms ask, split by stage. Uncached questions only."""
 import sys, time, json
 t_import = time.time()
-sys.path.insert(0, "/Users/selectstar/Github/.worktrees/Ontology_Research-Manager")
+sys.path.insert(0, "/Users/selectstar/Github/.worktrees/Ontology_Engineering-Manager")
 from kms.store.db import connect
 from kms.query import router
 from kms.store import tier1
