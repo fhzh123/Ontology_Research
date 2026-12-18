@@ -119,6 +119,9 @@ def cmd_build(args) -> None:
     _run_stage(conn, "5.gatekeeper", _gate)
     _run_stage(conn, "6.closure", lambda: {"closure_rows": rebuild_closure(conn)})
     _run_stage(conn, "7.views", lambda: {"views": build_semantic_views(conn)})
+    if args.ver == "v2":
+        from .v2.cards import build_cards
+        _run_stage(conn, "7b.cards", lambda: {"card_rows": build_cards(conn)})
     _export_all(conn, s)
     llm = get_llm()
     _log("llm", f"real calls={llm.calls} cache hits={llm.cache_hits}")
