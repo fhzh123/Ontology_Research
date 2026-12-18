@@ -123,11 +123,17 @@ def test_oracle_passes_and_writes_result(tmp_path, monkeypatch):
     assert summary["llm_used"] is False
     assert summary["db_grounding"] is None
     assert summary["tier_distribution"]["T1-facts"] == len(cqs) - sum(1 for c in cqs if c["type"] == "unknown")
+    assert summary["latency"]["within_3s_rate"] == 1.0
+    assert summary["latency"]["sla_ms"] == 3000
+    assert summary["latency"]["n"] == len(cqs)
+    assert summary["llm_calls"]["missing"] == len(cqs)
+    assert summary["llm_calls"]["total"] == 0
     path = Path(summary["result_path"])
     assert path == tmp_path / "eval" / "eval_result.json"
     payload = json.loads(path.read_text(encoding="utf-8"))
     assert len(payload["items"]) == len(cqs)
     assert all(it["passed"] for it in payload["items"])
+    assert all(it["within_3s"] and it["latency_ms"] is not None for it in payload["items"])
     assert get_settings().out_dir == tmp_path
 
 
@@ -169,6 +175,7 @@ def test_answer_fn_error_is_a_failed_item(tmp_path, monkeypatch):
     assert summary["passed"] == 0
     payload = json.loads(Path(summary["result_path"]).read_text(encoding="utf-8"))
     assert all(it["error"] for it in payload["items"])
+    assert all(it["latency_ms"] is not None and it["within_3s"] is False for it in payload["items"])
 
 
 def test_offline_llm_flag_does_not_replace_rules(tmp_path, monkeypatch):
