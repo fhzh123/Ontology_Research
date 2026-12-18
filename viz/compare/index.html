@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:">
+  <meta name="color-scheme" content="light">
+  <title>KMS 시스템 비교</title>
+  <style><!-- STYLE --></style>
+</head>
+<body>
+  <a class="skip" href="#report">본문으로 이동</a>
+  <header class="site-head">
+    <div class="wrap head-inner">
+      <a class="brand" href="#summary"><span class="brand-icon" aria-hidden="true">∥</span> KMS 비교 보고서</a>
+      <nav aria-label="비교 보고서 목차">
+        <a href="#summary">요약</a><a href="#ontology">온톨로지</a><a href="#coverage">구조·커버리지</a><a href="#rdb">RDB</a><a href="#quant">QA 정량</a><a href="#qual">정성평가</a><a href="#questions">전체 문항</a>
+      </nav>
+    </div>
+  </header>
+  <main id="report" class="wrap" tabindex="-1">
+    <noscript>비교 보고서를 열려면 브라우저에서 자바스크립트를 활성화하세요.</noscript>
+    <section id="summary" class="hero" aria-labelledby="summary-title">
+      <div class="hero-top">
+        <div><h1 id="summary-title">KMS 시스템 비교</h1><p class="lede">온톨로지 구조에서 최종 답변과 원문 인용까지 비교합니다.</p></div>
+        <div id="system-legend" class="legend" aria-label="비교 시스템"></div>
+      </div>
+      <div id="summary-body"></div>
+    </section>
+    <section id="ontology" aria-labelledby="ontology-title">
+      <h2 id="ontology-title">온톨로지</h2>
+      <div id="ontology-body"></div>
+    </section>
+    <section id="coverage" aria-labelledby="coverage-title">
+      <h2 id="coverage-title">구조 및 커버리지</h2>
+      <div id="coverage-body"></div>
+    </section>
+    <section id="rdb" aria-labelledby="rdb-title">
+      <h2 id="rdb-title">관계형 데이터베이스</h2>
+      <div id="rdb-body"></div>
+    </section>
+    <section id="quant" aria-labelledby="quant-title">
+      <h2 id="quant-title">QA 정량평가</h2>
+      <div id="quant-body"></div>
+    </section>
+    <section id="qual" aria-labelledby="qual-title">
+      <h2 id="qual-title">QA 정성평가</h2>
+      <div id="qual-body"></div>
+    </section>
+    <section id="questions" aria-labelledby="questions-title">
+      <h2 id="questions-title">전체 문항</h2>
+      <div id="questions-body"></div>
+    </section>
+  </main>
+  <script id="comparison-data" type="application/json"><!-- DATA --></script>
+  <script><!-- SCRIPT --></script>
+</body>
+</html>

@@ -1,0 +1,1523 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:">
+  <meta name="color-scheme" content="light">
+  <title>KMS 시스템 비교</title>
+  <style>:root {
+  --paper: #eef1f5;
+  --sheet: #fff;
+  --ink: #14213d;
+  --muted: #4a5672;
+  --rule: #cbd3df;
+  --soft: #f7f9fc;
+  --blue: #1f5fbf;
+  --red: #d7263d;
+  --amber: #c98a00;
+  --mono: "SF Mono",ui-monospace,Consolas,monospace;
+  color: var(--ink);
+  background: var(--paper);
+  font: 16px/1.6 "Pretendard Variable",Pretendard,"Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+}
+
+a {
+  color: var(--blue);
+  text-underline-offset: 3px;
+}
+
+h1,h2,h3,h4,p,ul,ol,dl {
+  margin: 0;
+}
+
+button,input,select {
+  font: inherit;
+}
+
+button,summary {
+  cursor: pointer;
+}
+
+button:disabled {
+  cursor: default;
+  opacity: .45;
+}
+
+code {
+  font-family: var(--mono);
+  font-size: .85em;
+  overflow-wrap: anywhere;
+}
+
+main:focus {
+  outline: none;
+}
+
+:focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: 3px;
+}
+
+.skip {
+  position: fixed;
+  left: 8px;
+  top: -100px;
+  background: var(--sheet);
+  padding: 10px;
+  z-index: 5;
+}
+
+.skip:focus {
+  top: 8px;
+}
+
+[hidden] {
+  display: none!important;
+}
+
+.wrap {
+  width: min(100% - 52px,1240px);
+  margin-inline: auto;
+}
+
+.site-head {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  background: var(--paper);
+  border-bottom: 1px solid var(--rule);
+}
+
+.head-inner {
+  min-height: 66px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+}
+
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  color: var(--ink);
+  font-weight: 800;
+  text-decoration: none;
+  white-space: nowrap;
+  letter-spacing: -.02em;
+}
+
+.brand-icon {
+  display: grid;
+  place-items: center;
+  width: 31px;
+  height: 31px;
+  background: var(--ink);
+  color: #fff;
+  border-radius: 5px;
+  font: 800 18px/1 var(--mono);
+}
+
+nav {
+  display: flex;
+  justify-content: flex-end;
+  gap: 3px;
+  flex-wrap: wrap;
+}
+
+nav a {
+  padding: 6px 9px;
+  color: var(--muted);
+  text-decoration: none;
+  white-space: nowrap;
+  font-size: .82rem;
+  font-weight: 650;
+}
+
+nav a:hover,nav a[aria-current] {
+  background: var(--sheet);
+  color: var(--ink);
+}
+
+main {
+  padding-bottom: 72px;
+}
+
+section {
+  padding: 40px 0;
+  border-top: 1px solid var(--rule);
+  scroll-margin-top: 76px;
+}
+
+section h2 {
+  font-size: clamp(1.55rem,3vw,2.15rem);
+  line-height: 1.15;
+  letter-spacing: -.045em;
+  margin-bottom: 19px;
+}
+
+h3 {
+  font-size: 1.06rem;
+  line-height: 1.35;
+  letter-spacing: -.02em;
+}
+
+h4 {
+  font-size: .95rem;
+}
+
+.hero {
+  border: 0;
+  padding: 52px 0 42px;
+}
+
+.hero-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: end;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 20px;
+}
+
+.hero h1 {
+  font-size: clamp(2.3rem,5.9vw,4.6rem);
+  line-height: 1.04;
+  letter-spacing: -.065em;
+}
+
+.lede {
+  color: var(--muted);
+  margin-top: 9px;
+}
+
+.legend {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.system {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-weight: 760;
+  overflow-wrap: anywhere;
+}
+
+.system i {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  background: var(--system-color);
+  border-radius: 50%;
+}
+
+.legend .system {
+  padding: 4px 9px;
+  border: 1px solid var(--rule);
+  background: var(--sheet);
+  font-size: .82rem;
+}
+
+.frame,.sheet,.case,.chart {
+  background: var(--sheet);
+  border: 1px solid var(--rule);
+  min-width: 0;
+}
+
+.sheet,.case,.chart {
+  padding: 16px;
+}
+
+.frame {
+  overflow: auto;
+  max-width: 100%;
+}
+
+.scroll {
+  overflow: auto;
+  max-width: 100%;
+}
+
+.note,.muted,.empty,.meta {
+  color: var(--muted);
+}
+
+.note {
+  font-size: .83rem;
+  margin-top: 9px;
+}
+
+.meta {
+  font-size: .78rem;
+  overflow-wrap: anywhere;
+}
+
+.empty {
+  border: 1px dashed var(--rule);
+  background: var(--soft);
+  padding: 14px;
+  min-height: 47px;
+  font-size: .88rem;
+}
+
+.sheet .empty {
+  margin-top: 12px;
+}
+
+.value-missing {
+  font-size: .84rem;
+  color: var(--muted);
+  font-weight: 500;
+}
+
+.summary .value-missing {
+  font-size: .9rem;
+}
+
+.stack {
+  display: grid;
+  gap: 15px;
+  min-width: 0;
+}
+
+.cluster {
+  margin-top: 21px;
+}
+
+.cluster>h3,.cluster>h4 {
+  margin-bottom: 8px;
+}
+
+.report-notice {
+  padding: 6px 10px;
+  margin-bottom: 9px;
+  background: #fff4d6;
+  border-left: 3px solid var(--amber);
+  color: #684600;
+  font-size: .85rem;
+}
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  min-width: max(100%,calc(165px + var(--systems,2)*145px));
+  background: var(--sheet);
+  font-size: .88rem;
+}
+
+th,td {
+  padding: 9px 12px;
+  border-bottom: 1px solid #e1e6ee;
+  vertical-align: top;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+thead th {
+  background: var(--soft);
+  color: var(--muted);
+  font-size: .8rem;
+  font-weight: 740;
+}
+
+tbody th {
+  font-weight: 650;
+  width: 20%;
+}
+
+tr:last-child>* {
+  border-bottom: 0;
+}
+
+.table td,.table th {
+  border-right: 1px solid #e7ebf1;
+}
+
+.table tr>*:last-child {
+  border-right: 0;
+}
+
+.comparison thead th:not(:first-child) {
+  border-top: 3px solid var(--system-color,var(--rule));
+}
+
+.comparison .sticky {
+  position: sticky;
+  left: 0;
+  background: var(--sheet);
+  z-index: 1;
+  box-shadow: 1px 0 #e1e6ee;
+}
+
+.comparison thead .sticky {
+  background: var(--soft);
+}
+
+.summary th,.summary td {
+  padding: 10px 16px;
+}
+
+.summary td {
+  white-space: nowrap;
+}
+
+.summary td strong {
+  font-size: clamp(1.05rem,2vw,1.65rem);
+  line-height: 1.26;
+  letter-spacing: -.03em;
+}
+
+.summary td .meta {
+  display: block;
+  white-space: normal;
+}
+
+.summary tr:first-child td strong {
+  color: var(--system-color,var(--ink));
+}
+
+.summary tbody th {
+  vertical-align: middle;
+}
+
+.structural td strong {
+  font-size: 1rem;
+}
+
+.table-narrow {
+  min-width: 100%;
+}
+
+.table-narrow th {
+  width: auto;
+}
+
+.mapping td {
+  min-width: 128px;
+}
+
+.summary {
+  table-layout: fixed;
+}
+
+.summary th:first-child {
+  width: 20%;
+}
+
+.summary .metric-line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 9px;
+}
+
+.summary .metric-track {
+  flex: 0 1 42%;
+  max-width: 130px;
+  min-width: 14px;
+}
+
+.system-grid {
+  display: grid;
+  grid-template-columns: repeat(var(--systems,2),minmax(230px,1fr));
+  gap: 12px;
+  min-width: 0;
+}
+
+.system-grid>* {
+  min-width: 0;
+}
+
+.system-panel {
+  border-top: 3px solid var(--system-color,var(--rule));
+}
+
+.system-panel>h3 {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 9px;
+}
+
+.tree-scroll {
+  max-height: 380px;
+  overflow: auto;
+}
+
+.tree,.tree ul {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.tree ul {
+  margin-left: 10px;
+  padding-left: 8px;
+  border-left: 1px solid var(--rule);
+}
+
+.tree-line {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 5px;
+  padding: 4px 3px;
+  border-bottom: 1px solid #e8ecf2;
+  min-width: 0;
+  font-size: .86rem;
+}
+
+.tree-line>span:first-child,.tree-line summary {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.tree details>summary {
+  list-style-position: inside;
+}
+
+.tree>li+li {
+  margin-top: 4px;
+}
+
+.tree .count {
+  color: var(--muted);
+  white-space: nowrap;
+  font-size: .7rem;
+}
+
+.tree .origin {
+  margin-left: 4px;
+  font-size: .66rem;
+  white-space: nowrap;
+}
+
+.tag {
+  display: inline-block;
+  padding: 1px 6px;
+  border: 1px solid #dde3ed;
+  border-radius: 4px;
+  background: var(--soft);
+  color: var(--muted);
+  line-height: 1.45;
+  font-size: .74rem;
+  font-weight: 690;
+}
+
+.tag.good {
+  color: #0d604e;
+  background: #e8f4ef;
+}
+
+.tag.warn {
+  color: #7b5100;
+  background: #fff4d6;
+}
+
+.tag.bad {
+  color: #a51d30;
+  background: #fff0f1;
+}
+
+.tree details>summary {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  list-style: none;
+}
+
+.tree details>summary::-webkit-details-marker {
+  display: none;
+}
+
+.tree details>summary::before {
+  content: "▸";
+  color: var(--muted);
+  flex: 0 0 12px;
+}
+
+.tree details[open]>summary::before {
+  content: "▾";
+}
+
+.tree details>summary>.tree-line {
+  flex: 1;
+}
+
+.tree li>.tree-line {
+  padding-left: 18px;
+}
+
+details.fold {
+  margin-top: 10px;
+  border: 1px solid var(--rule);
+  background: var(--sheet);
+}
+
+details.fold>summary {
+  padding: 9px 12px;
+  font-size: .85rem;
+  font-weight: 740;
+}
+
+details.fold>summary:hover {
+  background: var(--soft);
+}
+
+.fold-content {
+  padding: 0 12px 12px;
+  min-width: 0;
+}
+
+.inspection-list {
+  display: grid;
+  gap: 7px;
+}
+
+.inspection-list p {
+  font-size: .88rem;
+}
+
+.subhead {
+  font-size: .91rem;
+  margin-bottom: 8px;
+}
+
+.mini-bar {
+  display: grid;
+  grid-template-columns: minmax(33px,1fr) auto;
+  align-items: center;
+  gap: 7px;
+  min-width: 92px;
+}
+
+.bar-track {
+  height: 6px;
+  overflow: hidden;
+  background: #e8edf5;
+  border-radius: 3px;
+}
+
+.bar-fill {
+  height: 100%;
+  display: block;
+  background: var(--system-color,var(--blue));
+  border-radius: 3px;
+}
+
+.mini-bar strong {
+  font-size: .82rem;
+  font-weight: 720;
+  min-width: 2ch;
+  text-align: right;
+}
+
+.bin:nth-child(4) {
+  border-left: 1px dashed var(--amber);
+}
+
+.hist-grid {
+  display: grid;
+  grid-template-columns: repeat(6,minmax(77px,1fr));
+  gap: 8px;
+  min-width: 500px;
+}
+
+.bin {
+  display: grid;
+  grid-template-rows: 145px auto;
+  gap: 5px;
+  min-width: 0;
+}
+
+.bins-bars {
+  height: 145px;
+  display: flex;
+  gap: 4px;
+  align-items: flex-end;
+  justify-content: center;
+  border-bottom: 1px solid var(--rule);
+  background: repeating-linear-gradient(to top,transparent 0,transparent 46px,#edf0f5 47px,#edf0f5 48px);
+  padding: 0 5px;
+}
+
+.hist-bar {
+  display: flex;
+  flex-direction: column;
+  justify-content: end;
+  align-items: center;
+  flex: 1;
+  min-width: 0;
+  max-width: 26px;
+  height: 100%;
+  gap: 3px;
+}
+
+.hist-bar span {
+  font-size: .72rem;
+  font-weight: 730;
+}
+
+.hist-bar i {
+  max-width: 100%;
+  width: 21px;
+  background: var(--system-color);
+  border-radius: 3px 3px 0 0;
+}
+
+.bin-label {
+  text-align: center;
+  font-size: .81rem;
+  font-weight: 680;
+}
+
+.system-n {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 15px;
+  margin-top: 9px;
+  color: var(--muted);
+  font-size: .8rem;
+}
+
+.case h3 {
+  margin-bottom: 7px;
+}
+
+.case-head {
+  display: flex;
+  gap: 8px 12px;
+  justify-content: space-between;
+  align-items: baseline;
+  flex-wrap: wrap;
+}
+
+.case .system-grid {
+  margin-top: 10px;
+}
+
+.case-answer {
+  padding: 9px 11px;
+  border: 1px solid var(--rule);
+  border-top: 2px solid var(--system-color,var(--rule));
+  background: var(--soft);
+  min-width: 0;
+}
+
+.case-answer p,.answer-preview {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: .88rem;
+}
+
+.case-answer header {
+  margin-bottom: 5px;
+}
+
+.case .verdict {
+  margin-top: 7px;
+  color: var(--muted);
+  font-size: .87rem;
+}
+
+.quote {
+  margin: 6px 0 0;
+  padding: 5px 0 5px 8px;
+  border-left: 2px solid var(--system-color,var(--rule));
+  color: var(--muted);
+  font-size: .78rem;
+}
+
+.quote cite {
+  display: block;
+  font-style: normal;
+  font-weight: 700;
+}
+
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: end;
+  margin-bottom: 10px;
+}
+
+.toolbar label {
+  display: grid;
+  gap: 3px;
+  font-size: .75rem;
+  font-weight: 710;
+  color: var(--muted);
+}
+
+.toolbar input,.toolbar select,.button {
+  border: 1px solid var(--rule);
+  border-radius: 4px;
+  background: var(--sheet);
+  min-height: 37px;
+  padding: 5px 9px;
+  color: var(--ink);
+  font-size: .88rem;
+}
+
+.toolbar input {
+  width: min(230px,73vw);
+}
+
+.button:hover:not(:disabled) {
+  border-color: var(--blue);
+  color: var(--blue);
+}
+
+.pager {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  margin-top: 10px;
+  font-size: .82rem;
+}
+
+.question-title {
+  display: block;
+}
+
+.question-table tbody td {
+  min-width: 195px;
+  max-width: 300px;
+}
+
+.question-table .fold {
+  margin-top: 5px;
+}
+
+.question-table .fold>summary {
+  padding: 5px 8px;
+}
+
+.question-table .fold-content {
+  padding: 0 8px 8px;
+}
+
+.answer-meta {
+  display: flex;
+  gap: 4px 7px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+@media(max-width:860px) {
+  .head-inner {
+    display: block;
+    padding-block: 9px;
+    min-height: 0;
+  }
+  nav {
+    justify-content: flex-start;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    margin-top: 5px;
+  }
+  section {
+    scroll-margin-top: 91px;
+  }
+  .wrap {
+    width: calc(100% - 32px);
+  }
+  .hero {
+    padding-top: 34px;
+  }
+  .system-grid {
+    grid-template-columns: repeat(var(--systems,2),minmax(220px,1fr));
+  }
+}
+
+@media(max-width:520px) {
+  .wrap {
+    width: calc(100% - 24px);
+  }
+  section {
+    padding: 32px 0;
+  }
+  .hero {
+    padding: 27px 0 31px;
+  }
+  .hero-top {
+    margin-bottom: 13px;
+  }
+  .summary th,.summary td {
+    padding: 8px 10px;
+  }
+  .table {
+    min-width: max(100%,calc(104px + var(--systems,2)*119px));
+  }
+  .table-narrow {
+    min-width: 100%;
+  }
+  .summary .sticky {
+    min-width: 102px;
+  }
+  .system-grid {
+    grid-template-columns: 1fr;
+  }
+  .sheet,.case,.chart {
+    padding: 12px;
+  }
+  .toolbar input {
+    width: 100%;
+  }
+  .toolbar label:first-child {
+    flex: 1 0 100%;
+  }
+}
+
+@media(prefers-reduced-motion:no-preference) {
+  .brand,nav a,.button {
+    transition: color .14s,background .14s,border-color .14s;
+  }
+}
+</style>
+</head>
+<body>
+  <a class="skip" href="#report">본문으로 이동</a>
+  <header class="site-head">
+    <div class="wrap head-inner">
+      <a class="brand" href="#summary"><span class="brand-icon" aria-hidden="true">∥</span> KMS 비교 보고서</a>
+      <nav aria-label="비교 보고서 목차">
+        <a href="#summary">요약</a><a href="#ontology">온톨로지</a><a href="#coverage">구조·커버리지</a><a href="#rdb">RDB</a><a href="#quant">QA 정량</a><a href="#qual">정성평가</a><a href="#questions">전체 문항</a>
+      </nav>
+    </div>
+  </header>
+  <main id="report" class="wrap" tabindex="-1">
+    <noscript>비교 보고서를 열려면 브라우저에서 자바스크립트를 활성화하세요.</noscript>
+    <section id="summary" class="hero" aria-labelledby="summary-title">
+      <div class="hero-top">
+        <div><h1 id="summary-title">KMS 시스템 비교</h1><p class="lede">온톨로지 구조에서 최종 답변과 원문 인용까지 비교합니다.</p></div>
+        <div id="system-legend" class="legend" aria-label="비교 시스템"></div>
+      </div>
+      <div id="summary-body"></div>
+    </section>
+    <section id="ontology" aria-labelledby="ontology-title">
+      <h2 id="ontology-title">온톨로지</h2>
+      <div id="ontology-body"></div>
+    </section>
+    <section id="coverage" aria-labelledby="coverage-title">
+      <h2 id="coverage-title">구조 및 커버리지</h2>
+      <div id="coverage-body"></div>
+    </section>
+    <section id="rdb" aria-labelledby="rdb-title">
+      <h2 id="rdb-title">관계형 데이터베이스</h2>
+      <div id="rdb-body"></div>
+    </section>
+    <section id="quant" aria-labelledby="quant-title">
+      <h2 id="quant-title">QA 정량평가</h2>
+      <div id="quant-body"></div>
+    </section>
+    <section id="qual" aria-labelledby="qual-title">
+      <h2 id="qual-title">QA 정성평가</h2>
+      <div id="qual-body"></div>
+    </section>
+    <section id="questions" aria-labelledby="questions-title">
+      <h2 id="questions-title">전체 문항</h2>
+      <div id="questions-body"></div>
+    </section>
+  </main>
+  <script id="comparison-data" type="application/json">{"ontology":{"schema_version":"1.0","generated_at":"2026-12-18T20:46:05+09:00","system_order":["v1","v2"],"systems":{"v1":{"label":"v1 (금융 시드)","db_path":"out/v1_full/kms.db","domain_hint":"","approval":"","root_class_id":"DomainConcept","metrics":{"class_count":60,"origin_counts":{"seed":26,"upper":0,"induced":34},"property_count":40,"object_property_count":22,"datatype_property_count":18,"entity_count":865,"claim_count":2064,"max_depth":4,"avg_branching_factor":3.105,"empty_class_count":1,"empty_class_ratio":0.017,"unused_property_count":4,"unused_property_ratio":0.1,"ontoclean_violations":0,"ontoclean_violation_items":[],"relationship_richness":0.272,"inheritance_richness":0.983,"attribute_richness":0.3},"classes":[{"class_id":"DomainConcept","label_ko":"업무개념","parent_id":null,"depth":0,"rigidity":"rigid","origin":"seed","definition":"증권 매매·인증 업무 도메인의 모든 개념의 최상위 클래스","entity_count":10,"entity_count_incl_subclasses":865,"claim_count":17,"children":["AuthMethod","CertificateIssuer","Channel","Charge","Country","Currency","Margin","Market","OrderCondition","OrderType","PriceLimit","Procedure","ProcedureStep","Rule","SecurityProduct","Settlement","Term","TickSize","TradingSession"]},{"class_id":"AuthMethod","label_ko":"인증수단","parent_id":"DomainConcept","depth":1,"rigidity":"rigid","origin":"seed","definition":"간편인증, 공동인증서 등 본인확인 수단","entity_count":4,"entity_count_incl_subclasses":26,"claim_count":4,"children":["BiometricAuth","CertificateAuth","OtpAuth","PatternAuth","PinAuth","SimpleAuth"]},{"class_id":"CertificateIssuer","label_ko":"인증서발급기관","parent_id":"DomainConcept","depth":1,"rigidity":"rigid","origin":"induced","definition":"코스콤, 한국정보인증, 금융결제원 등 인증서를 발급하는 기관.","entity_count":9,"entity_count_incl_subclasses":9,"claim_count":14,"children":[]},{"class_id":"Channel","label_ko":"거래채널","parent_id":"DomainConcept","depth":1,"rigidity":"anti-rigid","origin":"seed","definition":"HTS/MTS/영업점 등 주문·접속 채널 (역할)","entity_count":9,"entity_count_incl_subclasses":13,"claim_count":10,"children":["MobileTradingChannel","PcTradingChannel"]},{"class_id":"Charge","label_ko":"비용·세금","parent_id":"DomainConcept","depth":1,"rigidity":"rigid","origin":"seed","definition":"수수료·세금 등 거래에 부과되는 금액","entity_count":15,"entity_count_incl_subclasses":110,"claim_count":19,"children":["Fee","Tax"]},{"class_id":"Country","label_ko":"국가","parent_id":"DomainConcept","depth":1,"rigidity":"rigid","origin":"seed","definition":"시장이 속한 국가","entity_count":11,"entity_count_incl_subclasses":11,"claim_count":21,"children":[]},{"class_id":"Currency","label_ko":"통화","parent_id":"DomainConcept","depth":1,"rigidity":"rigid","origin":"seed","definition":"거래·결제 통화","entity_count":16,"entity_count_incl_subclasses":16,"claim_count":32,"children":[]},{"class_id":"Margin","label_ko":"증거금","parent_id":"DomainConcept","depth":1,"rigidity":"rigid","origin":"seed","definition":"주문 시 필요한 증거금(률)","entity_count":24,"entity_count_incl_subclasses":26,"claim_count":52,"children":["OverseasMarginCall"]},{"class_id":"Market","label_ko":"시장","parent_id":"DomainConcept","depth":1,"rigidity":"rigid","origin":"seed","definition":"증권이 거래되는 시장(국내 거래소 시장 또는 해외 시장)","entity_count":66,"entity_count_incl_subclasses":97,"claim_count":273,"children":["Exchange"]},{"class_id":"OrderCondition","label_ko":"주문조건","parent_id":"DomainConcept","depth":1,"rigidity":"rigid","origin":"seed","definition":"IOC, FOK, 예약주문 등 주문에 붙는 체결조건·접수방식","entity_count":4,"entity_count_incl_subclasses":8,"claim_count":6,"children":["ImmediateOrCancel"]},{"class_id":"OrderType","label_ko":"주문유형","parent_id":"DomainConcept","depth":1,"rigidity":"rigid","origin":"seed","definition":"지정가, 시장가, 조건부지정가 등 호가 유형","entity_count":25,"entity_count_incl_subclasses":48,"claim_count":48,"children":["BestLimitOrder","BestPriorityLimitOrder","LimitOrder","MarketOrder","MidPriceOrder","SmartOrderRouting","StopLimitOrder"]},{"class_id":"PriceLimit","label_ko":"가격제한폭","parent_id":"DomainConcept","depth":1,"rigidity":"rigid","origin":"seed","definition":"일일 가격 변동 허용 범위(상·하한가, 주문호가제한)","entity_count":26,"entity_count_incl_subclasses":26,"claim_count":42,"children":[]},{"class_id":"Procedure","label_ko":"절차","parent_id":"DomainConcept","depth":1,"rigidity":"rigid","origin":"seed","definition":"발급·신청·등록 등 단계가 있는 업무 절차","entity_count":73,"entity_count_incl_subclasses":91,"claim_count":194,"children":["CurrencyExchangeProcedure","DividendProcedure","ForcedLiquidation"]},{"class_id":"ProcedureStep","label_ko":"절차단계","parent_id":"DomainConcept","depth":1,"rigidity":"non-rigid","origin":"seed","definition":"절차의 한 단계(순서 보유)","entity_count":62,"entity_count_incl_subclasses":62,"claim_count":85,"children":[]},{"class_id":"Rule","label_ko":"규정","parent_id":"DomainConcept","depth":1,"rigidity":"rigid","origin":"seed","definition":"업무규정·운영기준·제한조건","entity_count":27,"entity_count_incl_subclasses":39,"claim_count":43,"children":["AuthErrorLimitRule","TradingExclusionRule","VolatilityInterruption"]},{"class_id":"SecurityProduct","label_ko":"증권상품","parent_id":"DomainConcept","depth":1,"rigidity":"rigid","origin":"seed","definition":"거래 대상 증권(주식, 예탁증권, ETF/ETN 등)","entity_count":8,"entity_count_incl_subclasses":22,"claim_count":9,"children":["ForeignSecurity","FractionalShareProduct"]},{"class_id":"Settlement","label_ko":"결제","parent_id":"DomainConcept","depth":1,"rigidity":"rigid","origin":"seed","definition":"체결 후 대금·증권 결제 주기(T+N)","entity_count":26,"entity_count_incl_subclasses":26,"claim_count":48,"children":[]},{"class_id":"Term","label_ko":"용어","parent_id":"DomainConcept","depth":1,"rigidity":"rigid","origin":"seed","definition":"용어집 항목","entity_count":74,"entity_count_incl_subclasses":74,"claim_count":122,"children":[]},{"class_id":"TickSize","label_ko":"호가단위","parent_id":"DomainConcept","depth":1,"rigidity":"rigid","origin":"seed","definition":"가격대별 최소 호가 간격","entity_count":42,"entity_count_incl_subclasses":42,"claim_count":30,"children":[]},{"class_id":"TradingSession","label_ko":"매매시간대","parent_id":"DomainConcept","depth":1,"rigidity":"rigid","origin":"seed","definition":"주문접수·체결이 이루어지는 장 구분(정규장, 시간외, 프리·애프터마켓, 동시호가)","entity_count":29,"entity_count_incl_subclasses":109,"claim_count":72,"children":["AuctionSession","ExtendedHoursSession","RegularSession"]},{"class_id":"AuctionSession","label_ko":"단일가·동시호가","parent_id":"TradingSession","depth":2,"rigidity":"rigid","origin":"seed","definition":"단일가매매 또는 동시호가 구간","entity_count":26,"entity_count_incl_subclasses":30,"claim_count":119,"children":["SingleAuctionAfterHours"]},{"class_id":"AuthErrorLimitRule","label_ko":"인증오류제한규정","parent_id":"Rule","depth":2,"rigidity":"rigid","origin":"induced","definition":"비밀번호나 PIN 등을 5회 연속 오류 시 거래제한 또는 해지하는 규정.","entity_count":1,"entity_count_incl_subclasses":1,"claim_count":1,"children":[]},{"class_id":"BestLimitOrder","label_ko":"최유리지정가주문","parent_id":"OrderType","depth":2,"rigidity":"rigid","origin":"induced","definition":"상대방향 최우선호가의 가격으로 접수되는 주문.","entity_count":1,"entity_count_incl_subclasses":1,"claim_count":11,"children":[]},{"class_id":"BestPriorityLimitOrder","label_ko":"최우선지정가주문","parent_id":"OrderType","depth":2,"rigidity":"rigid","origin":"induced","definition":"동일방향 최우선호가의 가격으로 접수되는 주문.","entity_count":1,"entity_count_incl_subclasses":1,"claim_count":11,"children":[]},{"class_id":"BiometricAuth","label_ko":"생체인증","parent_id":"AuthMethod","depth":2,"rigidity":"rigid","origin":"induced","definition":"지문, Face ID 등 생체정보를 이용한 인증수단.","entity_count":3,"entity_count_incl_subclasses":3,"claim_count":4,"children":[]},{"class_id":"CertificateAuth","label_ko":"공동인증서","parent_id":"AuthMethod","depth":2,"rigidity":"rigid","origin":"induced","definition":"인증기관이 발행한 사이버거래용 인감증명서(구 공인인증서). 유효기간은 발급일로부터 1년.","entity_count":12,"entity_count_incl_subclasses":12,"claim_count":85,"children":[]},{"class_id":"CurrencyExchangeProcedure","label_ko":"환전절차","parent_id":"Procedure","depth":2,"rigidity":"rigid","origin":"induced","definition":"원화와 외화 간 환전 및 가환전 후 정산을 처리하는 절차.","entity_count":15,"entity_count_incl_subclasses":15,"claim_count":53,"children":[]},{"class_id":"DividendProcedure","label_ko":"배당처리","parent_id":"Procedure","depth":2,"rigidity":"rigid","origin":"induced","definition":"해외주식 배당금 입금, 배당세 및 수수료 처리, 배당취소 출금을 다루는 절차.","entity_count":0,"entity_count_incl_subclasses":0,"claim_count":0,"children":[]},{"class_id":"Exchange","label_ko":"거래소","parent_id":"Market","depth":2,"rigidity":"rigid","origin":"seed","definition":"매매체결 기능을 제공하는 거래소·대체거래소 (KRX, NXT)","entity_count":13,"entity_count_incl_subclasses":31,"claim_count":56,"children":["DomesticExchange","ForeignExchange"]},{"class_id":"ExtendedHoursSession","label_ko":"시간외·확장시장","parent_id":"TradingSession","depth":2,"rigidity":"rigid","origin":"seed","definition":"장전·장후 시간외, 프리마켓, 애프터마켓","entity_count":10,"entity_count_incl_subclasses":15,"claim_count":49,"children":["AfterMarketSession","PreMarketSession"]},{"class_id":"Fee","label_ko":"수수료","parent_id":"Charge","depth":2,"rigidity":"rigid","origin":"seed","definition":"증권사/거래소가 부과하는 수수료","entity_count":32,"entity_count_incl_subclasses":66,"claim_count":63,"children":["CommissionFee"]},{"class_id":"ForcedLiquidation","label_ko":"반대매매","parent_id":"Procedure","depth":2,"rigidity":"rigid","origin":"induced","definition":"미수금이 변제되지 않을 때 보유 주식을 강제로 처분하는 절차.","entity_count":3,"entity_count_incl_subclasses":3,"claim_count":18,"children":[]},{"class_id":"ForeignSecurity","label_ko":"외화증권","parent_id":"SecurityProduct","depth":2,"rigidity":"rigid","origin":"induced","definition":"해외 시장에서 외화로 거래되는 증권(미국주식 등).","entity_count":7,"entity_count_incl_subclasses":7,"claim_count":18,"children":[]},{"class_id":"FractionalShareProduct","label_ko":"소수점매매상품","parent_id":"SecurityProduct","depth":2,"rigidity":"non-rigid","origin":"induced","definition":"1주 미만 소수 단위로 거래하는 주식 상품.","entity_count":7,"entity_count_incl_subclasses":7,"claim_count":41,"children":[]},{"class_id":"ImmediateOrCancel","label_ko":"IOC조건","parent_id":"OrderCondition","depth":2,"rigidity":"rigid","origin":"induced","definition":"즉시 체결 가능한 수량만 체결하고 나머지는 취소하는 주문조건.","entity_count":4,"entity_count_incl_subclasses":4,"claim_count":15,"children":[]},{"class_id":"LimitOrder","label_ko":"지정가주문","parent_id":"OrderType","depth":2,"rigidity":"rigid","origin":"induced","definition":"투자자가 지정한 가격으로 접수하는 보통(지정가) 주문.","entity_count":8,"entity_count_incl_subclasses":8,"claim_count":40,"children":[]},{"class_id":"MarketOrder","label_ko":"시장가주문","parent_id":"OrderType","depth":2,"rigidity":"rigid","origin":"induced","definition":"가격을 지정하지 않고 시장에서 체결 가능한 가격으로 체결하는 주문.","entity_count":7,"entity_count_incl_subclasses":7,"claim_count":30,"children":[]},{"class_id":"MidPriceOrder","label_ko":"중간가주문","parent_id":"OrderType","depth":2,"rigidity":"rigid","origin":"induced","definition":"최우선 매수·매도호가의 산술평균 가격을 기준으로 자동 조정되어 체결되는 호가.","entity_count":2,"entity_count_incl_subclasses":2,"claim_count":24,"children":[]},{"class_id":"MobileTradingChannel","label_ko":"모바일채널","parent_id":"Channel","depth":2,"rigidity":"anti-rigid","origin":"induced","definition":"영웅문S#, 영웅문G 등 모바일 매체를 통한 거래채널(MTS).","entity_count":2,"entity_count_incl_subclasses":2,"claim_count":3,"children":[]},{"class_id":"OtpAuth","label_ko":"OTP인증","parent_id":"AuthMethod","depth":2,"rigidity":"rigid","origin":"induced","definition":"일회용 비밀번호를 이용한 추가인증수단.","entity_count":2,"entity_count_incl_subclasses":2,"claim_count":6,"children":[]},{"class_id":"OverseasMarginCall","label_ko":"외화미수금","parent_id":"Margin","depth":2,"rigidity":"non-rigid","origin":"induced","definition":"결제일 차이 등으로 외화 대금이 부족하여 발생하는 미수금으로 반대매매 대상이 될 수 있다.","entity_count":2,"entity_count_incl_subclasses":2,"claim_count":8,"children":[]},{"class_id":"PatternAuth","label_ko":"패턴인증","parent_id":"AuthMethod","depth":2,"rigidity":"rigid","origin":"induced","definition":"패턴 입력을 이용한 선택적 인증수단.","entity_count":2,"entity_count_incl_subclasses":2,"claim_count":3,"children":[]},{"class_id":"PcTradingChannel","label_ko":"PC채널","parent_id":"Channel","depth":2,"rigidity":"anti-rigid","origin":"induced","definition":"영웅문4 등 PC 기반 HTS 및 홈페이지(WTS) 거래채널.","entity_count":2,"entity_count_incl_subclasses":2,"claim_count":2,"children":[]},{"class_id":"PinAuth","label_ko":"PIN번호","parent_id":"AuthMethod","depth":2,"rigidity":"rigid","origin":"induced","definition":"간편인증에 필수인 6자리 PIN번호 인증수단.","entity_count":1,"entity_count_incl_subclasses":1,"claim_count":3,"children":[]},{"class_id":"RegularSession","label_ko":"정규장","parent_id":"TradingSession","depth":2,"rigidity":"rigid","origin":"seed","definition":"거래소의 정규(메인) 매매시간대","entity_count":34,"entity_count_incl_subclasses":35,"claim_count":176,"children":["MainMarketSession"]},{"class_id":"SimpleAuth","label_ko":"간편인증","parent_id":"AuthMethod","depth":2,"rigidity":"rigid","origin":"induced","definition":"공동인증서를 PIN번호, 패턴, 생체정보로 대체하는 인증수단. 유효기간 3년.","entity_count":2,"entity_count_incl_subclasses":2,"claim_count":28,"children":[]},{"class_id":"SmartOrderRouting","label_ko":"SOR주문","parent_id":"OrderType","depth":2,"rigidity":"rigid","origin":"induced","definition":"KRX와 NXT 중 유리한 거래소로 주문을 전송하는 통합주문 방식.","entity_count":1,"entity_count_incl_subclasses":1,"claim_count":5,"children":[]},{"class_id":"StopLimitOrder","label_ko":"스톱지정가주문","parent_id":"OrderType","depth":2,"rigidity":"rigid","origin":"induced","definition":"직전가격이 사전에 정한 스톱가격에 도달하면 지정가로 매매에 참여하는 호가.","entity_count":3,"entity_count_incl_subclasses":3,"claim_count":25,"children":[]},{"class_id":"Tax","label_ko":"세금","parent_id":"Charge","depth":2,"rigidity":"rigid","origin":"seed","definition":"거래세·인지세·양도소득세 등","entity_count":26,"entity_count_incl_subclasses":29,"claim_count":44,"children":["CapitalGainsTax"]},{"class_id":"TradingExclusionRule","label_ko":"매매제외종목기준","parent_id":"Rule","depth":2,"rigidity":"rigid","origin":"induced","definition":"NXT에서 우선주, 관리종목 등 매매체결 대상에서 제외하는 종목 선정 기준.","entity_count":3,"entity_count_incl_subclasses":3,"claim_count":8,"children":[]},{"class_id":"VolatilityInterruption","label_ko":"변동성완화장치","parent_id":"Rule","depth":2,"rigidity":"rigid","origin":"induced","definition":"가격이 급변할 때 발동하는 VI 규정으로 발동 시 일부 주문이 취소될 수 있다.","entity_count":8,"entity_count_incl_subclasses":8,"claim_count":45,"children":[]},{"class_id":"AfterMarketSession","label_ko":"애프터마켓","parent_id":"ExtendedHoursSession","depth":3,"rigidity":"rigid","origin":"induced","definition":"NXT의 정규장 이후 시간대(15:40~20:00) 세션.","entity_count":3,"entity_count_incl_subclasses":3,"claim_count":41,"children":[]},{"class_id":"CapitalGainsTax","label_ko":"양도소득세","parent_id":"Tax","depth":3,"rigidity":"rigid","origin":"induced","definition":"해외주식 양도차익에 부과되는 세금. 연 250만원 기본공제가 적용된다.","entity_count":3,"entity_count_incl_subclasses":3,"claim_count":16,"children":[]},{"class_id":"CommissionFee","label_ko":"매매수수료","parent_id":"Fee","depth":3,"rigidity":"rigid","origin":"induced","definition":"주식 매매에 부과되는 수수료. 종목별 매수/매도 체결금액 기준으로 산정하며 최소수수료가 있다.","entity_count":34,"entity_count_incl_subclasses":34,"claim_count":76,"children":[]},{"class_id":"DomesticExchange","label_ko":"국내거래소","parent_id":"Exchange","depth":3,"rigidity":"rigid","origin":"induced","definition":"국내에서 운영되는 거래소. 한국거래소(KRX)와 대체거래소(넥스트레이드)를 포함한다.","entity_count":2,"entity_count_incl_subclasses":6,"claim_count":42,"children":["KRX"]},{"class_id":"ForeignExchange","label_ko":"해외거래소","parent_id":"Exchange","depth":3,"rigidity":"rigid","origin":"seed","definition":"해외 소재 거래소","entity_count":12,"entity_count_incl_subclasses":12,"claim_count":28,"children":[]},{"class_id":"MainMarketSession","label_ko":"메인마켓","parent_id":"RegularSession","depth":3,"rigidity":"rigid","origin":"induced","definition":"NXT의 정규 거래 시간대(09:00:30~15:20) 세션.","entity_count":1,"entity_count_incl_subclasses":1,"claim_count":14,"children":[]},{"class_id":"PreMarketSession","label_ko":"프리마켓","parent_id":"ExtendedHoursSession","depth":3,"rigidity":"rigid","origin":"induced","definition":"NXT의 정규장 이전 시간대(08:00~08:50) 세션.","entity_count":2,"entity_count_incl_subclasses":2,"claim_count":32,"children":[]},{"class_id":"SingleAuctionAfterHours","label_ko":"시간외단일가","parent_id":"AuctionSession","depth":3,"rigidity":"rigid","origin":"induced","definition":"KRX에서 16:00~18:00 접수하여 10분마다 단일가로 체결하는 시간외 매매 세션.","entity_count":4,"entity_count_incl_subclasses":4,"claim_count":17,"children":[]},{"class_id":"KRX","label_ko":"한국거래소","parent_id":"DomesticExchange","depth":4,"rigidity":"rigid","origin":"induced","definition":"70년 가까이 국내 단일시장체제로 운영되어 온 한국거래소(KRX).","entity_count":4,"entity_count_incl_subclasses":4,"claim_count":80,"children":[]}],"class_tree":[{"class_id":"DomainConcept","label_ko":"업무개념","origin":"seed","rigidity":"rigid","entity_count":10,"entity_count_incl_subclasses":865,"claim_count":17,"children":[{"class_id":"AuthMethod","label_ko":"인증수단","origin":"seed","rigidity":"rigid","entity_count":4,"entity_count_incl_subclasses":26,"claim_count":4,"children":[{"class_id":"BiometricAuth","label_ko":"생체인증","origin":"induced","rigidity":"rigid","entity_count":3,"entity_count_incl_subclasses":3,"claim_count":4,"children":[]},{"class_id":"CertificateAuth","label_ko":"공동인증서","origin":"induced","rigidity":"rigid","entity_count":12,"entity_count_incl_subclasses":12,"claim_count":85,"children":[]},{"class_id":"OtpAuth","label_ko":"OTP인증","origin":"induced","rigidity":"rigid","entity_count":2,"entity_count_incl_subclasses":2,"claim_count":6,"children":[]},{"class_id":"PatternAuth","label_ko":"패턴인증","origin":"induced","rigidity":"rigid","entity_count":2,"entity_count_incl_subclasses":2,"claim_count":3,"children":[]},{"class_id":"PinAuth","label_ko":"PIN번호","origin":"induced","rigidity":"rigid","entity_count":1,"entity_count_incl_subclasses":1,"claim_count":3,"children":[]},{"class_id":"SimpleAuth","label_ko":"간편인증","origin":"induced","rigidity":"rigid","entity_count":2,"entity_count_incl_subclasses":2,"claim_count":28,"children":[]}]},{"class_id":"CertificateIssuer","label_ko":"인증서발급기관","origin":"induced","rigidity":"rigid","entity_count":9,"entity_count_incl_subclasses":9,"claim_count":14,"children":[]},{"class_id":"Channel","label_ko":"거래채널","origin":"seed","rigidity":"anti-rigid","entity_count":9,"entity_count_incl_subclasses":13,"claim_count":10,"children":[{"class_id":"MobileTradingChannel","label_ko":"모바일채널","origin":"induced","rigidity":"anti-rigid","entity_count":2,"entity_count_incl_subclasses":2,"claim_count":3,"children":[]},{"class_id":"PcTradingChannel","label_ko":"PC채널","origin":"induced","rigidity":"anti-rigid","entity_count":2,"entity_count_incl_subclasses":2,"claim_count":2,"children":[]}]},{"class_id":"Charge","label_ko":"비용·세금","origin":"seed","rigidity":"rigid","entity_count":15,"entity_count_incl_subclasses":110,"claim_count":19,"children":[{"class_id":"Fee","label_ko":"수수료","origin":"seed","rigidity":"rigid","entity_count":32,"entity_count_incl_subclasses":66,"claim_count":63,"children":[{"class_id":"CommissionFee","label_ko":"매매수수료","origin":"induced","rigidity":"rigid","entity_count":34,"entity_count_incl_subclasses":34,"claim_count":76,"children":[]}]},{"class_id":"Tax","label_ko":"세금","origin":"seed","rigidity":"rigid","entity_count":26,"entity_count_incl_subclasses":29,"claim_count":44,"children":[{"class_id":"CapitalGainsTax","label_ko":"양도소득세","origin":"induced","rigidity":"rigid","entity_count":3,"entity_count_incl_subclasses":3,"claim_count":16,"children":[]}]}]},{"class_id":"Country","label_ko":"국가","origin":"seed","rigidity":"rigid","entity_count":11,"entity_count_incl_subclasses":11,"claim_count":21,"children":[]},{"class_id":"Currency","label_ko":"통화","origin":"seed","rigidity":"rigid","entity_count":16,"entity_count_incl_subclasses":16,"claim_count":32,"children":[]},{"class_id":"Margin","label_ko":"증거금","origin":"seed","rigidity":"rigid","entity_count":24,"entity_count_incl_subclasses":26,"claim_count":52,"children":[{"class_id":"OverseasMarginCall","label_ko":"외화미수금","origin":"induced","rigidity":"non-rigid","entity_count":2,"entity_count_incl_subclasses":2,"claim_count":8,"children":[]}]},{"class_id":"Market","label_ko":"시장","origin":"seed","rigidity":"rigid","entity_count":66,"entity_count_incl_subclasses":97,"claim_count":273,"children":[{"class_id":"Exchange","label_ko":"거래소","origin":"seed","rigidity":"rigid","entity_count":13,"entity_count_incl_subclasses":31,"claim_count":56,"children":[{"class_id":"DomesticExchange","label_ko":"국내거래소","origin":"induced","rigidity":"rigid","entity_count":2,"entity_count_incl_subclasses":6,"claim_count":42,"children":[{"class_id":"KRX","label_ko":"한국거래소","origin":"induced","rigidity":"rigid","entity_count":4,"entity_count_incl_subclasses":4,"claim_count":80,"children":[]}]},{"class_id":"ForeignExchange","label_ko":"해외거래소","origin":"seed","rigidity":"rigid","entity_count":12,"entity_count_incl_subclasses":12,"claim_count":28,"children":[]}]}]},{"class_id":"OrderCondition","label_ko":"주문조건","origin":"seed","rigidity":"rigid","entity_count":4,"entity_count_incl_subclasses":8,"claim_count":6,"children":[{"class_id":"ImmediateOrCancel","label_ko":"IOC조건","origin":"induced","rigidity":"rigid","entity_count":4,"entity_count_incl_subclasses":4,"claim_count":15,"children":[]}]},{"class_id":"OrderType","label_ko":"주문유형","origin":"seed","rigidity":"rigid","entity_count":25,"entity_count_incl_subclasses":48,"claim_count":48,"children":[{"class_id":"BestLimitOrder","label_ko":"최유리지정가주문","origin":"induced","rigidity":"rigid","entity_count":1,"entity_count_incl_subclasses":1,"claim_count":11,"children":[]},{"class_id":"BestPriorityLimitOrder","label_ko":"최우선지정가주문","origin":"induced","rigidity":"rigid","entity_count":1,"entity_count_incl_subclasses":1,"claim_count":11,"children":[]},{"class_id":"LimitOrder","label_ko":"지정가주문","origin":"induced","rigidity":"rigid","entity_count":8,"entity_count_incl_subclasses":8,"claim_count":40,"children":[]},{"class_id":"MarketOrder","label_ko":"시장가주문","origin":"induced","rigidity":"rigid","entity_count":7,"entity_count_incl_subclasses":7,"claim_count":30,"children":[]},{"class_id":"MidPriceOrder","label_ko":"중간가주문","origin":"induced","rigidity":"rigid","entity_count":2,"entity_count_incl_subclasses":2,"claim_count":24,"children":[]},{"class_id":"SmartOrderRouting","label_ko":"SOR주문","origin":"induced","rigidity":"rigid","entity_count":1,"entity_count_incl_subclasses":1,"claim_count":5,"children":[]},{"class_id":"StopLimitOrder","label_ko":"스톱지정가주문","origin":"induced","rigidity":"rigid","entity_count":3,"entity_count_incl_subclasses":3,"claim_count":25,"children":[]}]},{"class_id":"PriceLimit","label_ko":"가격제한폭","origin":"seed","rigidity":"rigid","entity_count":26,"entity_count_incl_subclasses":26,"claim_count":42,"children":[]},{"class_id":"Procedure","label_ko":"절차","origin":"seed","rigidity":"rigid","entity_count":73,"entity_count_incl_subclasses":91,"claim_count":194,"children":[{"class_id":"CurrencyExchangeProcedure","label_ko":"환전절차","origin":"induced","rigidity":"rigid","entity_count":15,"entity_count_incl_subclasses":15,"claim_count":53,"children":[]},{"class_id":"DividendProcedure","label_ko":"배당처리","origin":"induced","rigidity":"rigid","entity_count":0,"entity_count_incl_subclasses":0,"claim_count":0,"children":[]},{"class_id":"ForcedLiquidation","label_ko":"반대매매","origin":"induced","rigidity":"rigid","entity_count":3,"entity_count_incl_subclasses":3,"claim_count":18,"children":[]}]},{"class_id":"ProcedureStep","label_ko":"절차단계","origin":"seed","rigidity":"non-rigid","entity_count":62,"entity_count_incl_subclasses":62,"claim_count":85,"children":[]},{"class_id":"Rule","label_ko":"규정","origin":"seed","rigidity":"rigid","entity_count":27,"entity_count_incl_subclasses":39,"claim_count":43,"children":[{"class_id":"AuthErrorLimitRule","label_ko":"인증오류제한규정","origin":"induced","rigidity":"rigid","entity_count":1,"entity_count_incl_subclasses":1,"claim_count":1,"children":[]},{"class_id":"TradingExclusionRule","label_ko":"매매제외종목기준","origin":"induced","rigidity":"rigid","entity_count":3,"entity_count_incl_subclasses":3,"claim_count":8,"children":[]},{"class_id":"VolatilityInterruption","label_ko":"변동성완화장치","origin":"induced","rigidity":"rigid","entity_count":8,"entity_count_incl_subclasses":8,"claim_count":45,"children":[]}]},{"class_id":"SecurityProduct","label_ko":"증권상품","origin":"seed","rigidity":"rigid","entity_count":8,"entity_count_incl_subclasses":22,"claim_count":9,"children":[{"class_id":"ForeignSecurity","label_ko":"외화증권","origin":"induced","rigidity":"rigid","entity_count":7,"entity_count_incl_subclasses":7,"claim_count":18,"children":[]},{"class_id":"FractionalShareProduct","label_ko":"소수점매매상품","origin":"induced","rigidity":"non-rigid","entity_count":7,"entity_count_incl_subclasses":7,"claim_count":41,"children":[]}]},{"class_id":"Settlement","label_ko":"결제","origin":"seed","rigidity":"rigid","entity_count":26,"entity_count_incl_subclasses":26,"claim_count":48,"children":[]},{"class_id":"Term","label_ko":"용어","origin":"seed","rigidity":"rigid","entity_count":74,"entity_count_incl_subclasses":74,"claim_count":122,"children":[]},{"class_id":"TickSize","label_ko":"호가단위","origin":"seed","rigidity":"rigid","entity_count":42,"entity_count_incl_subclasses":42,"claim_count":30,"children":[]},{"class_id":"TradingSession","label_ko":"매매시간대","origin":"seed","rigidity":"rigid","entity_count":29,"entity_count_incl_subclasses":109,"claim_count":72,"children":[{"class_id":"AuctionSession","label_ko":"단일가·동시호가","origin":"seed","rigidity":"rigid","entity_count":26,"entity_count_incl_subclasses":30,"claim_count":119,"children":[{"class_id":"SingleAuctionAfterHours","label_ko":"시간외단일가","origin":"induced","rigidity":"rigid","entity_count":4,"entity_count_incl_subclasses":4,"claim_count":17,"children":[]}]},{"class_id":"ExtendedHoursSession","label_ko":"시간외·확장시장","origin":"seed","rigidity":"rigid","entity_count":10,"entity_count_incl_subclasses":15,"claim_count":49,"children":[{"class_id":"AfterMarketSession","label_ko":"애프터마켓","origin":"induced","rigidity":"rigid","entity_count":3,"entity_count_incl_subclasses":3,"claim_count":41,"children":[]},{"class_id":"PreMarketSession","label_ko":"프리마켓","origin":"induced","rigidity":"rigid","entity_count":2,"entity_count_incl_subclasses":2,"claim_count":32,"children":[]}]},{"class_id":"RegularSession","label_ko":"정규장","origin":"seed","rigidity":"rigid","entity_count":34,"entity_count_incl_subclasses":35,"claim_count":176,"children":[{"class_id":"MainMarketSession","label_ko":"메인마켓","origin":"induced","rigidity":"rigid","entity_count":1,"entity_count_incl_subclasses":1,"claim_count":14,"children":[]}]}]}]}],"properties":[{"prop_id":"allowsCondition","label_ko":"허용 주문조건","kind":"object","domain":"Market","range":"OrderCondition","functional":false,"transitive":false,"origin":"seed","definition":"","usage_count":18},{"prop_id":"allowsOrderType","label_ko":"허용 주문유형","kind":"object","domain":"Market","range":"OrderType","functional":false,"transitive":false,"origin":"seed","definition":"","usage_count":112},{"prop_id":"amount","label_ko":"금액","kind":"datatype","domain":"DomainConcept","range":"xsd:decimal","functional":true,"transitive":false,"origin":"seed","definition":"고정 금액(원/외화)","usage_count":72},{"prop_id":"appliesTo","label_ko":"적용 대상","kind":"object","domain":"Rule","range":"DomainConcept","functional":false,"transitive":false,"origin":"seed","definition":"","usage_count":11},{"prop_id":"availableOn","label_ko":"이용 가능 채널","kind":"object","domain":"AuthMethod","range":"Channel","functional":false,"transitive":false,"origin":"seed","definition":"","usage_count":7},{"prop_id":"description","label_ko":"설명","kind":"datatype","domain":"DomainConcept","range":"xsd:string","functional":false,"transitive":false,"origin":"seed","definition":"항목: 값 형태 서술","usage_count":923},{"prop_id":"endTime","label_ko":"종료시각","kind":"datatype","domain":"TradingSession","range":"xsd:time","functional":true,"transitive":false,"origin":"seed","definition":"구간 종료(HH:MM[:SS])","usage_count":164},{"prop_id":"exchangeRateDiscountApplied","label_ko":"환율우대적용여부","kind":"datatype","domain":"CurrencyExchangeProcedure","range":"xsd:boolean","functional":false,"transitive":false,"origin":"induced","definition":"환율우대 이벤트 신청 계좌 여부에 따른 정산환율 우대 적용 여부.","usage_count":5},{"prop_id":"hasAuthMethod","label_ko":"지원인증수단","kind":"object","domain":"SimpleAuth","range":"AuthMethod","functional":false,"transitive":false,"origin":"induced","definition":"간편인증을 구성하는 인증수단(PIN, 패턴, 생체 등).","usage_count":7},{"prop_id":"hasCharge","label_ko":"비용·세금","kind":"object","domain":"Market","range":"Charge","functional":false,"transitive":false,"origin":"seed","definition":"","usage_count":24},{"prop_id":"hasMargin","label_ko":"증거금","kind":"object","domain":"Market","range":"Margin","functional":false,"transitive":false,"origin":"seed","definition":"","usage_count":7},{"prop_id":"hasPriceLimit","label_ko":"가격제한폭","kind":"object","domain":"Market","range":"PriceLimit","functional":false,"transitive":false,"origin":"seed","definition":"","usage_count":10},{"prop_id":"hasSession","label_ko":"매매시간대를 가진다","kind":"object","domain":"Market","range":"TradingSession","functional":false,"transitive":false,"origin":"seed","definition":"","usage_count":54},{"prop_id":"hasSettlement","label_ko":"결제주기","kind":"object","domain":"Market","range":"Settlement","functional":false,"transitive":false,"origin":"seed","definition":"","usage_count":13},{"prop_id":"hasStep","label_ko":"단계를 가진다","kind":"object","domain":"Procedure","range":"ProcedureStep","functional":false,"transitive":false,"origin":"seed","definition":"","usage_count":65},{"prop_id":"hasTickSize","label_ko":"호가단위","kind":"object","domain":"Market","range":"TickSize","functional":false,"transitive":false,"origin":"seed","definition":"","usage_count":1},{"prop_id":"issuedBy","label_ko":"발급기관","kind":"object","domain":"CertificateAuth","range":"CertificateIssuer","functional":false,"transitive":false,"origin":"induced","definition":"공동인증서를 발급한 기관.","usage_count":10},{"prop_id":"limitPct","label_ko":"가격제한폭(%)","kind":"datatype","domain":"PriceLimit","range":"xsd:decimal","functional":true,"transitive":false,"origin":"seed","definition":"기준가 대비 허용 변동률","usage_count":25},{"prop_id":"locatedIn","label_ko":"소재 국가","kind":"object","domain":"Market","range":"Country","functional":false,"transitive":false,"origin":"seed","definition":"","usage_count":21},{"prop_id":"marginRate","label_ko":"증거금률(%)","kind":"datatype","domain":"Margin","range":"xsd:decimal","functional":true,"transitive":false,"origin":"seed","definition":"","usage_count":29},{"prop_id":"maxErrorCount","label_ko":"허용오류횟수","kind":"datatype","domain":"AuthMethod","range":"xsd:integer","functional":true,"transitive":false,"origin":"induced","definition":"인증수단이 해지·제한되기 전 허용되는 연속 오류 횟수(5회).","usage_count":9},{"prop_id":"minimumFee","label_ko":"최소수수료","kind":"datatype","domain":"Fee","range":"xsd:decimal","functional":false,"transitive":false,"origin":"induced","definition":"수수료 산정 시 적용되는 최소 금액(예: 소수점매매 1원).","usage_count":17},{"prop_id":"operatedBy","label_ko":"운영주체","kind":"object","domain":"Exchange","range":"Exchange","functional":false,"transitive":false,"origin":"induced","definition":"세션이나 시장이 속한 거래소를 연결한다(세션 단위 연결은 hasSession 활용).","usage_count":0},{"prop_id":"orderAcceptEnd","label_ko":"주문접수종료시각","kind":"datatype","domain":"TradingSession","range":"xsd:time","functional":false,"transitive":false,"origin":"induced","definition":"해당 세션의 주문접수 종료 시각.","usage_count":28},{"prop_id":"orderAcceptStart","label_ko":"주문접수시작시각","kind":"datatype","domain":"TradingSession","range":"xsd:time","functional":false,"transitive":false,"origin":"induced","definition":"해당 세션의 주문접수 시작 시각.","usage_count":34},{"prop_id":"orderableOn","label_ko":"주문가능거래소","kind":"object","domain":"OrderType","range":"Exchange","functional":false,"transitive":false,"origin":"induced","definition":"해당 주문유형을 접수할 수 있는 거래소.","usage_count":0},{"prop_id":"partOf","label_ko":"부분이다","kind":"object","domain":"DomainConcept","range":"DomainConcept","functional":false,"transitive":true,"origin":"seed","definition":"구성/포함 관계(이행적)","usage_count":16},{"prop_id":"rate","label_ko":"요율(%)","kind":"datatype","domain":"Charge","range":"xsd:decimal","functional":true,"transitive":false,"origin":"seed","definition":"수수료율·세율 (%)","usage_count":124},{"prop_id":"requiresAuth","label_ko":"요구 인증수단","kind":"object","domain":"Channel","range":"AuthMethod","functional":false,"transitive":false,"origin":"seed","definition":"","usage_count":5},{"prop_id":"sessionOf","label_ko":"소속거래소","kind":"object","domain":"TradingSession","range":"Exchange","functional":false,"transitive":false,"origin":"induced","definition":"매매시간대가 운영되는 거래소.","usage_count":1},{"prop_id":"settlementDays","label_ko":"결제일수(T+N)","kind":"datatype","domain":"Settlement","range":"xsd:integer","functional":true,"transitive":false,"origin":"seed","definition":"","usage_count":27},{"prop_id":"startTime","label_ko":"시작시각","kind":"datatype","domain":"TradingSession","range":"xsd:time","functional":true,"transitive":false,"origin":"seed","definition":"구간 시작(HH:MM[:SS])","usage_count":167},{"prop_id":"stepOrder","label_ko":"단계순서","kind":"datatype","domain":"ProcedureStep","range":"xsd:integer","functional":true,"transitive":false,"origin":"seed","definition":"","usage_count":4},{"prop_id":"thresholdPct","label_ko":"기준비율(%)","kind":"datatype","domain":"Rule","range":"xsd:decimal","functional":true,"transitive":false,"origin":"seed","definition":"운영기준 한도 비율","usage_count":15},{"prop_id":"tradedOn","label_ko":"거래되는 거래소","kind":"object","domain":"SecurityProduct","range":"Exchange","functional":false,"transitive":false,"origin":"seed","definition":"","usage_count":2},{"prop_id":"transferLimitPerDay","label_ko":"1일이체한도","kind":"datatype","domain":"SimpleAuth","range":"xsd:decimal","functional":false,"transitive":false,"origin":"induced","definition":"간편인증 소액이체 1일 한도(1,000만원).","usage_count":0},{"prop_id":"transferLimitPerTx","label_ko":"1회이체한도","kind":"datatype","domain":"SimpleAuth","range":"xsd:decimal","functional":false,"transitive":false,"origin":"induced","definition":"간편인증 소액이체 1회 한도(300만원).","usage_count":0},{"prop_id":"triggersLiquidation","label_ko":"반대매매유발","kind":"object","domain":"OverseasMarginCall","range":"ForcedLiquidation","functional":false,"transitive":false,"origin":"induced","definition":"미변제 외화미수금이 반대매매를 유발함.","usage_count":2},{"prop_id":"usesCurrency","label_ko":"거래 통화","kind":"object","domain":"Market","range":"Currency","functional":false,"transitive":false,"origin":"seed","definition":"","usage_count":32},{"prop_id":"validityYears","label_ko":"유효기간(년)","kind":"datatype","domain":"AuthMethod","range":"xsd:integer","functional":true,"transitive":false,"origin":"induced","definition":"인증수단의 유효기간(공동인증 1년, 간편인증 3년).","usage_count":3}]},"v2":{"label":"v2 (상위 온톨로지)","db_path":"out/v2_full/kms.db","domain_hint":"증권사 주식 매매제도·해외주식 실무 및 전자인증 업무","approval":"AUTO","root_class_id":"Concept","metrics":{"class_count":36,"origin_counts":{"seed":0,"upper":13,"induced":23},"property_count":35,"object_property_count":21,"datatype_property_count":14,"entity_count":2039,"claim_count":3411,"max_depth":2,"avg_branching_factor":3.182,"empty_class_count":0,"empty_class_ratio":0.0,"unused_property_count":1,"unused_property_ratio":0.029,"ontoclean_violations":0,"ontoclean_violation_items":[],"relationship_richness":0.375,"inheritance_richness":0.972,"attribute_richness":0.389},"classes":[{"class_id":"Concept","label_ko":"최상위개념","parent_id":null,"depth":0,"rigidity":"rigid","origin":"upper","definition":"모든 상위 온톨로지 및 도메인 개념의 최상위 루트 클래스","entity_count":16,"entity_count_incl_subclasses":2039,"claim_count":18,"children":["Agent","Channel","Condition","Document","Location","Object","Policy","Procedure","ProcedureStep","Quantity","Schedule","Term"]},{"class_id":"Agent","label_ko":"주체·조직","parent_id":"Concept","depth":1,"rigidity":"rigid","origin":"upper","definition":"업무·규정의 주체가 되는 사람, 직군, 역할, 조직, 기관 또는 시스템","entity_count":3,"entity_count_incl_subclasses":55,"claim_count":3,"children":["CertificateAuthority","CustomerType","Exchange"]},{"class_id":"Channel","label_ko":"채널·수단","parent_id":"Concept","depth":1,"rigidity":"anti-rigid","origin":"upper","definition":"업무·서비스를 이용하거나 접수하는 경로·매체·수단(시스템, 포털, 창구 등 역할)","entity_count":19,"entity_count_incl_subclasses":59,"claim_count":26,"children":["TradingChannel"]},{"class_id":"Condition","label_ko":"조건·예외","parent_id":"Concept","depth":1,"rigidity":"non-rigid","origin":"upper","definition":"규정·절차의 적용 자격, 전제조건, 제한사항 또는 예외 단서","entity_count":123,"entity_count_incl_subclasses":186,"claim_count":147,"children":["ExceptionCase"]},{"class_id":"Document","label_ko":"문서·서식","parent_id":"Concept","depth":1,"rigidity":"rigid","origin":"upper","definition":"규정·절차에서 요구되거나 산출되는 문서, 신청서, 증빙서류, 양식","entity_count":8,"entity_count_incl_subclasses":13,"claim_count":10,"children":["ApplicationDocument"]},{"class_id":"Location","label_ko":"장소·권역","parent_id":"Concept","depth":1,"rigidity":"rigid","origin":"upper","definition":"국가, 지역, 권역, 사업장, 지점 등 공간적·관할적 범위","entity_count":2,"entity_count_incl_subclasses":74,"claim_count":3,"children":["Market"]},{"class_id":"Object","label_ko":"대상·항목","parent_id":"Concept","depth":1,"rigidity":"rigid","origin":"upper","definition":"규정·절차가 적용되는 대상(상품, 제도, 서비스, 자산, 복리후생, 시설 등)","entity_count":55,"entity_count_incl_subclasses":263,"claim_count":73,"children":["Account","Certificate","Currency","OrderType","Security"]},{"class_id":"Policy","label_ko":"규정·정책","parent_id":"Concept","depth":1,"rigidity":"rigid","origin":"upper","definition":"조직·제도가 정한 규정, 정책, 운영기준, 지침 또는 제한 규칙","entity_count":40,"entity_count_incl_subclasses":217,"claim_count":68,"children":["AuthenticationPolicy","CommissionPolicy","MarginPolicy","TradingSystem"]},{"class_id":"Procedure","label_ko":"절차","parent_id":"Concept","depth":1,"rigidity":"rigid","origin":"upper","definition":"신청, 승인, 발급, 처리 등 정해진 순서를 따르는 업무 절차·프로세스","entity_count":161,"entity_count_incl_subclasses":235,"claim_count":314,"children":["AccountOpeningProcedure","CertificateProcedure","ForcedLiquidation"]},{"class_id":"ProcedureStep","label_ko":"절차단계","parent_id":"Concept","depth":1,"rigidity":"non-rigid","origin":"upper","definition":"업무 절차(Procedure)를 구성하는 개별 실행 단계(순서 보유, partOf로 연결)","entity_count":70,"entity_count_incl_subclasses":70,"claim_count":117,"children":[]},{"class_id":"Quantity","label_ko":"수치·기준량","parent_id":"Concept","depth":1,"rigidity":"rigid","origin":"upper","definition":"금액, 비율(%), 기간(일·개월·년), 횟수, 한도 등 정량적 기준 값","entity_count":144,"entity_count_incl_subclasses":436,"claim_count":283,"children":["FeeRate","LimitAmount","PriceVariationRate"]},{"class_id":"Schedule","label_ko":"일정·시간대","parent_id":"Concept","depth":1,"rigidity":"rigid","origin":"upper","definition":"시각, 운영시간대, 마감기한, 주기 등 시간적 구간·일정","entity_count":222,"entity_count_incl_subclasses":375,"claim_count":499,"children":["MarketSession"]},{"class_id":"Term","label_ko":"용어","parent_id":"Concept","depth":1,"rigidity":"rigid","origin":"upper","definition":"문서에서 정의되거나 설명되는 전문 용어, 약어 또는 개념 항목","entity_count":40,"entity_count_incl_subclasses":40,"claim_count":52,"children":[]},{"class_id":"Account","label_ko":"계좌","parent_id":"Object","depth":2,"rigidity":"rigid","origin":"induced","definition":"위탁종합계좌, 온라인 연결계좌, 외화계좌 등 거래·예탁에 사용되는 계좌","entity_count":26,"entity_count_incl_subclasses":26,"claim_count":37,"children":[]},{"class_id":"AccountOpeningProcedure","label_ko":"계좌개설 절차","parent_id":"Procedure","depth":2,"rigidity":"rigid","origin":"induced","definition":"비대면·은행·온라인 연결계좌 등 계좌를 개설하는 절차","entity_count":18,"entity_count_incl_subclasses":18,"claim_count":50,"children":[]},{"class_id":"ApplicationDocument","label_ko":"신청 서류","parent_id":"Document","depth":2,"rigidity":"rigid","origin":"induced","definition":"장애인등록증, 신분증 사본 등 신청·확인에 제출하는 증빙서류","entity_count":5,"entity_count_incl_subclasses":5,"claim_count":6,"children":[]},{"class_id":"AuthenticationPolicy","label_ko":"인증·이체 보안 규정","parent_id":"Policy","depth":2,"rigidity":"rigid","origin":"induced","definition":"인증서 유효기간, 오류 횟수 제한, 소액이체 한도 등 인증·이체 보안 규정","entity_count":14,"entity_count_incl_subclasses":14,"claim_count":50,"children":[]},{"class_id":"Certificate","label_ko":"인증수단","parent_id":"Object","depth":2,"rigidity":"rigid","origin":"induced","definition":"공동인증서, 간편인증(PIN·패턴·생체), OTP 등 본인확인 수단","entity_count":36,"entity_count_incl_subclasses":36,"claim_count":73,"children":[]},{"class_id":"CertificateAuthority","label_ko":"인증기관","parent_id":"Agent","depth":2,"rigidity":"rigid","origin":"induced","definition":"코스콤, 한국정보인증 등 공동인증서를 발급·관리하는 기관","entity_count":5,"entity_count_incl_subclasses":5,"claim_count":5,"children":[]},{"class_id":"CertificateProcedure","label_ko":"인증서 발급·갱신 절차","parent_id":"Procedure","depth":2,"rigidity":"rigid","origin":"induced","definition":"공동인증서·간편인증 발급, 갱신, 백업, 복구, 해지 및 오류 조치 절차","entity_count":46,"entity_count_incl_subclasses":46,"claim_count":111,"children":[]},{"class_id":"CommissionPolicy","label_ko":"수수료·비용 규정","parent_id":"Policy","depth":2,"rigidity":"rigid","origin":"induced","definition":"주문수수료, 인지세, 인증서 발급비용, 예탁금이용료 등 비용·이율 기준","entity_count":48,"entity_count_incl_subclasses":48,"claim_count":114,"children":[]},{"class_id":"Currency","label_ko":"통화","parent_id":"Object","depth":2,"rigidity":"rigid","origin":"induced","definition":"KRW, USD, HKD, CNY, JPY 등 거래·환전에 사용되는 통화","entity_count":14,"entity_count_incl_subclasses":14,"claim_count":38,"children":[]},{"class_id":"CustomerType","label_ko":"고객유형","parent_id":"Agent","depth":2,"rigidity":"non-rigid","origin":"induced","definition":"개인, 미성년자, 법인, 외국인, 시각장애인 등 서비스 적용 자격이 구분되는 고객 범주","entity_count":32,"entity_count_incl_subclasses":32,"claim_count":45,"children":[]},{"class_id":"ExceptionCase","label_ko":"예외·제한 사유","parent_id":"Condition","depth":2,"rigidity":"non-rigid","origin":"induced","definition":"가입 제외 대상, 주문 불가 상황, 매매 제외 종목 등 예외 단서","entity_count":63,"entity_count_incl_subclasses":63,"claim_count":64,"children":[]},{"class_id":"Exchange","label_ko":"거래소·시장운영기관","parent_id":"Agent","depth":2,"rigidity":"rigid","origin":"induced","definition":"KRX, NXT(넥스트레이드), 홍콩·상해·심천·동경 거래소 등 증권 매매를 운영하는 기관","entity_count":15,"entity_count_incl_subclasses":15,"claim_count":43,"children":[]},{"class_id":"FeeRate","label_ko":"수수료율","parent_id":"Quantity","depth":2,"rigidity":"rigid","origin":"induced","definition":"채널·시장별 주문수수료나 예탁금이용료 등 비율 값","entity_count":126,"entity_count_incl_subclasses":126,"claim_count":253,"children":[]},{"class_id":"ForcedLiquidation","label_ko":"반대매매","parent_id":"Procedure","depth":2,"rigidity":"rigid","origin":"induced","definition":"미수금 미변제 시 담보 증권을 강제 처분하는 업무 절차","entity_count":10,"entity_count_incl_subclasses":10,"claim_count":28,"children":[]},{"class_id":"LimitAmount","label_ko":"한도·금액 기준","parent_id":"Quantity","depth":2,"rigidity":"rigid","origin":"induced","definition":"소액이체 한도, 투자한도, 최소 주문금액 등 금액 한도","entity_count":78,"entity_count_incl_subclasses":78,"claim_count":142,"children":[]},{"class_id":"MarginPolicy","label_ko":"증거금·미수 규정","parent_id":"Policy","depth":2,"rigidity":"rigid","origin":"induced","definition":"증거금율, 외화미수, 통합증거금, 원화주문 서비스 및 반대매매 관련 규정","entity_count":31,"entity_count_incl_subclasses":31,"claim_count":80,"children":[]},{"class_id":"Market","label_ko":"시장","parent_id":"Location","depth":2,"rigidity":"rigid","origin":"induced","definition":"KRX, NXT, 미국, 홍콩, 중국A/B, 일본, 영국, 인도네시아, 싱가포르 등 매매가 이루어지는 시장 권역","entity_count":72,"entity_count_incl_subclasses":72,"claim_count":288,"children":[]},{"class_id":"MarketSession","label_ko":"장 구분(세션)","parent_id":"Schedule","depth":2,"rigidity":"rigid","origin":"induced","definition":"프리마켓, 메인마켓, 애프터마켓, 정규장, 시간외, 동시호가 등 매매시간대 구분","entity_count":153,"entity_count_incl_subclasses":153,"claim_count":605,"children":[]},{"class_id":"OrderType","label_ko":"주문유형","parent_id":"Object","depth":2,"rigidity":"rigid","origin":"induced","definition":"보통, 시장가, 최유리, 스톱지정가, LOC, MOC, IOC, FOK 등 호가·주문의 종류","entity_count":84,"entity_count_incl_subclasses":84,"claim_count":265,"children":[]},{"class_id":"PriceVariationRate","label_ko":"가격변동 기준율","parent_id":"Quantity","depth":2,"rigidity":"rigid","origin":"induced","definition":"VI·VCM 발동 및 가격제한폭에 쓰이는 변동 비율","entity_count":88,"entity_count_incl_subclasses":88,"claim_count":131,"children":[]},{"class_id":"Security","label_ko":"증권·종목","parent_id":"Object","depth":2,"rigidity":"rigid","origin":"induced","definition":"주식, ETF, ETN, 우선주 등 매매 대상이 되는 증권 및 종목","entity_count":48,"entity_count_incl_subclasses":48,"claim_count":74,"children":[]},{"class_id":"TradingChannel","label_ko":"주문매체","parent_id":"Channel","depth":2,"rigidity":"anti-rigid","origin":"induced","definition":"HTS, MTS, 웹트레이딩, 오픈API, ARS, 키움금융센터 등 주문·인증 접수 매체","entity_count":40,"entity_count_incl_subclasses":40,"claim_count":154,"children":[]},{"class_id":"TradingSystem","label_ko":"매매제도·안정화장치","parent_id":"Policy","depth":2,"rigidity":"rigid","origin":"induced","definition":"동적 VI, VCM, 가격제한폭, CAS, 호가접수 범위 등 매매 안정·운영 제도","entity_count":84,"entity_count_incl_subclasses":84,"claim_count":235,"children":[]}],"class_tree":[{"class_id":"Concept","label_ko":"최상위개념","origin":"upper","rigidity":"rigid","entity_count":16,"entity_count_incl_subclasses":2039,"claim_count":18,"children":[{"class_id":"Agent","label_ko":"주체·조직","origin":"upper","rigidity":"rigid","entity_count":3,"entity_count_incl_subclasses":55,"claim_count":3,"children":[{"class_id":"CertificateAuthority","label_ko":"인증기관","origin":"induced","rigidity":"rigid","entity_count":5,"entity_count_incl_subclasses":5,"claim_count":5,"children":[]},{"class_id":"CustomerType","label_ko":"고객유형","origin":"induced","rigidity":"non-rigid","entity_count":32,"entity_count_incl_subclasses":32,"claim_count":45,"children":[]},{"class_id":"Exchange","label_ko":"거래소·시장운영기관","origin":"induced","rigidity":"rigid","entity_count":15,"entity_count_incl_subclasses":15,"claim_count":43,"children":[]}]},{"class_id":"Channel","label_ko":"채널·수단","origin":"upper","rigidity":"anti-rigid","entity_count":19,"entity_count_incl_subclasses":59,"claim_count":26,"children":[{"class_id":"TradingChannel","label_ko":"주문매체","origin":"induced","rigidity":"anti-rigid","entity_count":40,"entity_count_incl_subclasses":40,"claim_count":154,"children":[]}]},{"class_id":"Condition","label_ko":"조건·예외","origin":"upper","rigidity":"non-rigid","entity_count":123,"entity_count_incl_subclasses":186,"claim_count":147,"children":[{"class_id":"ExceptionCase","label_ko":"예외·제한 사유","origin":"induced","rigidity":"non-rigid","entity_count":63,"entity_count_incl_subclasses":63,"claim_count":64,"children":[]}]},{"class_id":"Document","label_ko":"문서·서식","origin":"upper","rigidity":"rigid","entity_count":8,"entity_count_incl_subclasses":13,"claim_count":10,"children":[{"class_id":"ApplicationDocument","label_ko":"신청 서류","origin":"induced","rigidity":"rigid","entity_count":5,"entity_count_incl_subclasses":5,"claim_count":6,"children":[]}]},{"class_id":"Location","label_ko":"장소·권역","origin":"upper","rigidity":"rigid","entity_count":2,"entity_count_incl_subclasses":74,"claim_count":3,"children":[{"class_id":"Market","label_ko":"시장","origin":"induced","rigidity":"rigid","entity_count":72,"entity_count_incl_subclasses":72,"claim_count":288,"children":[]}]},{"class_id":"Object","label_ko":"대상·항목","origin":"upper","rigidity":"rigid","entity_count":55,"entity_count_incl_subclasses":263,"claim_count":73,"children":[{"class_id":"Account","label_ko":"계좌","origin":"induced","rigidity":"rigid","entity_count":26,"entity_count_incl_subclasses":26,"claim_count":37,"children":[]},{"class_id":"Certificate","label_ko":"인증수단","origin":"induced","rigidity":"rigid","entity_count":36,"entity_count_incl_subclasses":36,"claim_count":73,"children":[]},{"class_id":"Currency","label_ko":"통화","origin":"induced","rigidity":"rigid","entity_count":14,"entity_count_incl_subclasses":14,"claim_count":38,"children":[]},{"class_id":"OrderType","label_ko":"주문유형","origin":"induced","rigidity":"rigid","entity_count":84,"entity_count_incl_subclasses":84,"claim_count":265,"children":[]},{"class_id":"Security","label_ko":"증권·종목","origin":"induced","rigidity":"rigid","entity_count":48,"entity_count_incl_subclasses":48,"claim_count":74,"children":[]}]},{"class_id":"Policy","label_ko":"규정·정책","origin":"upper","rigidity":"rigid","entity_count":40,"entity_count_incl_subclasses":217,"claim_count":68,"children":[{"class_id":"AuthenticationPolicy","label_ko":"인증·이체 보안 규정","origin":"induced","rigidity":"rigid","entity_count":14,"entity_count_incl_subclasses":14,"claim_count":50,"children":[]},{"class_id":"CommissionPolicy","label_ko":"수수료·비용 규정","origin":"induced","rigidity":"rigid","entity_count":48,"entity_count_incl_subclasses":48,"claim_count":114,"children":[]},{"class_id":"MarginPolicy","label_ko":"증거금·미수 규정","origin":"induced","rigidity":"rigid","entity_count":31,"entity_count_incl_subclasses":31,"claim_count":80,"children":[]},{"class_id":"TradingSystem","label_ko":"매매제도·안정화장치","origin":"induced","rigidity":"rigid","entity_count":84,"entity_count_incl_subclasses":84,"claim_count":235,"children":[]}]},{"class_id":"Procedure","label_ko":"절차","origin":"upper","rigidity":"rigid","entity_count":161,"entity_count_incl_subclasses":235,"claim_count":314,"children":[{"class_id":"AccountOpeningProcedure","label_ko":"계좌개설 절차","origin":"induced","rigidity":"rigid","entity_count":18,"entity_count_incl_subclasses":18,"claim_count":50,"children":[]},{"class_id":"CertificateProcedure","label_ko":"인증서 발급·갱신 절차","origin":"induced","rigidity":"rigid","entity_count":46,"entity_count_incl_subclasses":46,"claim_count":111,"children":[]},{"class_id":"ForcedLiquidation","label_ko":"반대매매","origin":"induced","rigidity":"rigid","entity_count":10,"entity_count_incl_subclasses":10,"claim_count":28,"children":[]}]},{"class_id":"ProcedureStep","label_ko":"절차단계","origin":"upper","rigidity":"non-rigid","entity_count":70,"entity_count_incl_subclasses":70,"claim_count":117,"children":[]},{"class_id":"Quantity","label_ko":"수치·기준량","origin":"upper","rigidity":"rigid","entity_count":144,"entity_count_incl_subclasses":436,"claim_count":283,"children":[{"class_id":"FeeRate","label_ko":"수수료율","origin":"induced","rigidity":"rigid","entity_count":126,"entity_count_incl_subclasses":126,"claim_count":253,"children":[]},{"class_id":"LimitAmount","label_ko":"한도·금액 기준","origin":"induced","rigidity":"rigid","entity_count":78,"entity_count_incl_subclasses":78,"claim_count":142,"children":[]},{"class_id":"PriceVariationRate","label_ko":"가격변동 기준율","origin":"induced","rigidity":"rigid","entity_count":88,"entity_count_incl_subclasses":88,"claim_count":131,"children":[]}]},{"class_id":"Schedule","label_ko":"일정·시간대","origin":"upper","rigidity":"rigid","entity_count":222,"entity_count_incl_subclasses":375,"claim_count":499,"children":[{"class_id":"MarketSession","label_ko":"장 구분(세션)","origin":"induced","rigidity":"rigid","entity_count":153,"entity_count_incl_subclasses":153,"claim_count":605,"children":[]}]},{"class_id":"Term","label_ko":"용어","origin":"upper","rigidity":"rigid","entity_count":40,"entity_count_incl_subclasses":40,"claim_count":52,"children":[]}]}],"properties":[{"prop_id":"appliesTo","label_ko":"적용 대상","kind":"object","domain":"Concept","range":"Concept","functional":false,"transitive":false,"origin":"upper","definition":"규정·절차·조건·기준이 적용되는 주체, 대상 또는 권역","usage_count":44},{"prop_id":"appliesToChannel","label_ko":"적용 매체","kind":"object","domain":"Concept","range":"TradingChannel","functional":false,"transitive":false,"origin":"induced","definition":"규정·수수료·한도가 적용되는 주문매체","usage_count":50},{"prop_id":"approvedBy","label_ko":"승인·관할 주체","kind":"object","domain":"Concept","range":"Agent","functional":false,"transitive":false,"origin":"upper","definition":"규정·절차·신청·문서를 승인하거나 관할하는 주체·조직","usage_count":2},{"prop_id":"availableOn","label_ko":"이용 가능 채널","kind":"object","domain":"Concept","range":"Channel","functional":false,"transitive":false,"origin":"upper","definition":"대상·절차·서비스를 이용할 수 있는 채널 또는 수단","usage_count":110},{"prop_id":"description","label_ko":"설명","kind":"datatype","domain":"Concept","range":"xsd:string","functional":false,"transitive":false,"origin":"upper","definition":"항목: 값 형태 서술, 용어 정의 또는 일반 설명","usage_count":947},{"prop_id":"duration","label_ko":"기간·주기","kind":"datatype","domain":"Schedule","range":"xsd:string","functional":true,"transitive":false,"origin":"upper","definition":"일정(Schedule)의 기간·주기 표현(예: T+2, 30일, 매월 1일, 연 1회)","usage_count":41},{"prop_id":"effectiveDate","label_ko":"시행일","kind":"datatype","domain":"Policy","range":"xsd:date","functional":true,"transitive":false,"origin":"induced","definition":"규정·제도가 시행되는 날짜","usage_count":3},{"prop_id":"eligibleCustomer","label_ko":"대상 고객유형","kind":"object","domain":"Concept","range":"CustomerType","functional":false,"transitive":false,"origin":"induced","definition":"규정·서비스 적용 대상 고객유형","usage_count":22},{"prop_id":"endTime","label_ko":"종료시각","kind":"datatype","domain":"Schedule","range":"xsd:time","functional":true,"transitive":false,"origin":"upper","definition":"일정·시간대(Schedule)의 종료 시각(HH:MM[:SS])","usage_count":295},{"prop_id":"errorCountLimit","label_ko":"오류 허용 횟수","kind":"datatype","domain":"AuthenticationPolicy","range":"xsd:integer","functional":true,"transitive":false,"origin":"induced","definition":"인증 시도 오류 허용 횟수(예: 5회)","usage_count":8},{"prop_id":"hasCondition","label_ko":"적용 조건","kind":"object","domain":"Concept","range":"Condition","functional":false,"transitive":false,"origin":"upper","definition":"규정·절차·대상·수치에 부과되는 자격, 제한 또는 예외 조건","usage_count":74},{"prop_id":"hasCurrency","label_ko":"거래통화","kind":"object","domain":"Market","range":"Currency","functional":false,"transitive":false,"origin":"induced","definition":"시장 또는 계좌에서 사용하는 통화","usage_count":38},{"prop_id":"hasDocument","label_ko":"관련 문서·서식","kind":"object","domain":"Concept","range":"Document","functional":false,"transitive":false,"origin":"upper","definition":"규정·절차·대상에 연결된 신청서, 증빙서류, 양식 또는 근거문서","usage_count":10},{"prop_id":"hasException","label_ko":"예외 사유","kind":"object","domain":"Policy","range":"ExceptionCase","functional":false,"transitive":false,"origin":"induced","definition":"규정에 대한 예외·제외 사유","usage_count":29},{"prop_id":"hasQuantity","label_ko":"수치·기준량","kind":"object","domain":"Concept","range":"Quantity","functional":false,"transitive":false,"origin":"upper","definition":"주체·규정·대상·조건이 가지는 금액, 비율, 기간, 횟수 등의 정량 기준","usage_count":248},{"prop_id":"hasSchedule","label_ko":"일정·시간대","kind":"object","domain":"Concept","range":"Schedule","functional":false,"transitive":false,"origin":"upper","definition":"주체·규정·절차·대상이 가지는 운영시간대, 마감기한 또는 주기","usage_count":205},{"prop_id":"hasStep","label_ko":"단계를 가진다","kind":"object","domain":"Procedure","range":"ProcedureStep","functional":false,"transitive":false,"origin":"upper","definition":"업무 절차(Procedure)가 포함하는 개별 실행 단계","usage_count":63},{"prop_id":"inSession","label_ko":"해당 세션","kind":"object","domain":"Concept","range":"MarketSession","functional":false,"transitive":false,"origin":"induced","definition":"규정이나 주문이 적용되는 장 구분","usage_count":7},{"prop_id":"isAllowed","label_ko":"허용 여부","kind":"datatype","domain":"Concept","range":"xsd:boolean","functional":true,"transitive":false,"origin":"induced","definition":"해당 행위·주문의 허용 여부","usage_count":136},{"prop_id":"issuedBy","label_ko":"발급 기관","kind":"object","domain":"Certificate","range":"CertificateAuthority","functional":false,"transitive":false,"origin":"induced","definition":"인증수단을 발급하는 기관","usage_count":5},{"prop_id":"locatedIn","label_ko":"소재·관할 지역","kind":"object","domain":"Concept","range":"Location","functional":false,"transitive":false,"origin":"upper","definition":"주체·대상·규정이 속하거나 관할되는 장소, 국가 또는 권역","usage_count":0},{"prop_id":"operatedBy","label_ko":"운영 기관","kind":"object","domain":"Market","range":"Exchange","functional":false,"transitive":false,"origin":"induced","definition":"시장을 운영하는 거래소","usage_count":9},{"prop_id":"orderAcceptStart","label_ko":"주문접수 시작시각","kind":"datatype","domain":"Schedule","range":"xsd:time","functional":true,"transitive":false,"origin":"induced","definition":"주문 접수가 시작되는 시각","usage_count":5},{"prop_id":"partOf","label_ko":"부분이다","kind":"object","domain":"Concept","range":"Concept","functional":false,"transitive":true,"origin":"upper","definition":"구성·소속·포함 관계(이행적). 예: 절차단계 partOf 절차, 지역 partOf 권역","usage_count":23},{"prop_id":"rateValue","label_ko":"비율 값(%)","kind":"datatype","domain":"Quantity","range":"xsd:decimal","functional":true,"transitive":false,"origin":"induced","definition":"백분율로 표현된 비율 값","usage_count":111},{"prop_id":"requires","label_ko":"필요 요건","kind":"object","domain":"Concept","range":"Concept","functional":false,"transitive":false,"origin":"upper","definition":"절차·규정·채널·대상이 요구하는 서류, 조건, 인증수단 또는 선행 절차","usage_count":52},{"prop_id":"settlementLag","label_ko":"결제 소요 영업일","kind":"datatype","domain":"Market","range":"xsd:integer","functional":true,"transitive":false,"origin":"induced","definition":"체결 후 결제까지의 영업일 수(T+n)","usage_count":22},{"prop_id":"startTime","label_ko":"시작시각","kind":"datatype","domain":"Schedule","range":"xsd:time","functional":true,"transitive":false,"origin":"upper","definition":"일정·시간대(Schedule)의 시작 시각(HH:MM[:SS])","usage_count":335},{"prop_id":"stepOrder","label_ko":"단계순서","kind":"datatype","domain":"ProcedureStep","range":"xsd:integer","functional":true,"transitive":false,"origin":"upper","definition":"절차단계(ProcedureStep)의 실행 순서 번호(1, 2, 3...)","usage_count":10},{"prop_id":"supportsOrderType","label_ko":"지원 주문유형","kind":"object","domain":"MarketSession","range":"OrderType","functional":false,"transitive":false,"origin":"induced","definition":"세션 또는 시장에서 허용되는 주문유형","usage_count":92},{"prop_id":"tradedOn","label_ko":"거래 시장","kind":"object","domain":"Security","range":"Market","functional":false,"transitive":false,"origin":"induced","definition":"증권 또는 주문유형이 거래되는 시장","usage_count":5},{"prop_id":"triggersProcedure","label_ko":"유발 절차","kind":"object","domain":"Condition","range":"Procedure","functional":false,"transitive":false,"origin":"induced","definition":"조건 발생 시 실행되는 절차(예: 미수 미변제 시 반대매매)","usage_count":13},{"prop_id":"unit","label_ko":"단위","kind":"datatype","domain":"Quantity","range":"xsd:string","functional":true,"transitive":false,"origin":"upper","definition":"정량 기준(Quantity)의 단위(%, 원, USD, 일, 개월, 년, 회 등)","usage_count":36},{"prop_id":"validityPeriod","label_ko":"유효기간","kind":"datatype","domain":"Certificate","range":"xsd:duration","functional":true,"transitive":false,"origin":"induced","definition":"인증수단의 유효기간","usage_count":4},{"prop_id":"value","label_ko":"수치 값","kind":"datatype","domain":"Quantity","range":"xsd:decimal","functional":true,"transitive":false,"origin":"upper","definition":"정량 기준(Quantity)의 숫자 값(금액·비율·기간·횟수 등)","usage_count":357}]}},"alignment":{"source_system":"v1","target_system":"v2","summary":{"total_source_claims":2064,"matched_source_claims":1847,"total_overlap_pairs":4186,"aligned_source_classes":55},"by_source_class":[{"source_class":"Market","source_label_ko":"시장","source_origin":"seed","total_claims":271,"matched_claims":234,"top_targets":[{"target_class":"Market","target_label_ko":"시장","target_upper":"Location","pair_count":139,"ratio":0.333},{"target_class":"MarketSession","target_label_ko":"장 구분(세션)","target_upper":"Schedule","pair_count":72,"ratio":0.173},{"target_class":"OrderType","target_label_ko":"주문유형","target_upper":"Object","pair_count":30,"ratio":0.072}]},{"source_class":"Procedure","source_label_ko":"절차","source_origin":"seed","total_claims":193,"matched_claims":161,"top_targets":[{"target_class":"Procedure","target_label_ko":"절차","target_upper":"Procedure","pair_count":124,"ratio":0.419},{"target_class":"Schedule","target_label_ko":"일정·시간대","target_upper":"Schedule","pair_count":52,"ratio":0.176},{"target_class":"CertificateProcedure","target_label_ko":"인증서 발급·갱신 절차","target_upper":"Procedure","pair_count":30,"ratio":0.101}]},{"source_class":"RegularSession","source_label_ko":"정규장","source_origin":"seed","total_claims":148,"matched_claims":138,"top_targets":[{"target_class":"MarketSession","target_label_ko":"장 구분(세션)","target_upper":"Schedule","pair_count":384,"ratio":0.877},{"target_class":"Market","target_label_ko":"시장","target_upper":"Location","pair_count":38,"ratio":0.087},{"target_class":"OrderType","target_label_ko":"주문유형","target_upper":"Object","pair_count":7,"ratio":0.016}]},{"source_class":"Term","source_label_ko":"용어","source_origin":"seed","total_claims":122,"matched_claims":110,"top_targets":[{"target_class":"Schedule","target_label_ko":"일정·시간대","target_upper":"Schedule","pair_count":33,"ratio":0.212},{"target_class":"Policy","target_label_ko":"규정·정책","target_upper":"Policy","pair_count":16,"ratio":0.103},{"target_class":"TradingSystem","target_label_ko":"매매제도·안정화장치","target_upper":"Policy","pair_count":15,"ratio":0.096}]},{"source_class":"AuctionSession","source_label_ko":"단일가·동시호가","source_origin":"seed","total_claims":107,"matched_claims":95,"top_targets":[{"target_class":"MarketSession","target_label_ko":"장 구분(세션)","target_upper":"Schedule","pair_count":166,"ratio":0.772},{"target_class":"Schedule","target_label_ko":"일정·시간대","target_upper":"Schedule","pair_count":43,"ratio":0.2},{"target_class":"TradingSystem","target_label_ko":"매매제도·안정화장치","target_upper":"Policy","pair_count":3,"ratio":0.014}]},{"source_class":"CertificateAuth","source_label_ko":"공동인증서","source_origin":"induced","total_claims":85,"matched_claims":80,"top_targets":[{"target_class":"Certificate","target_label_ko":"인증수단","target_upper":"Object","pair_count":51,"ratio":0.425},{"target_class":"CertificateProcedure","target_label_ko":"인증서 발급·갱신 절차","target_upper":"Procedure","pair_count":31,"ratio":0.258},{"target_class":"Schedule","target_label_ko":"일정·시간대","target_upper":"Schedule","pair_count":8,"ratio":0.067}]},{"source_class":"KRX","source_label_ko":"한국거래소","source_origin":"induced","total_claims":79,"matched_claims":71,"top_targets":[{"target_class":"MarketSession","target_label_ko":"장 구분(세션)","target_upper":"Schedule","pair_count":214,"ratio":0.773},{"target_class":"OrderType","target_label_ko":"주문유형","target_upper":"Object","pair_count":16,"ratio":0.058},{"target_class":"Market","target_label_ko":"시장","target_upper":"Location","pair_count":11,"ratio":0.04}]},{"source_class":"CommissionFee","source_label_ko":"매매수수료","source_origin":"induced","total_claims":70,"matched_claims":66,"top_targets":[{"target_class":"FeeRate","target_label_ko":"수수료율","target_upper":"Quantity","pair_count":95,"ratio":0.492},{"target_class":"CommissionPolicy","target_label_ko":"수수료·비용 규정","target_upper":"Policy","pair_count":48,"ratio":0.249},{"target_class":"Market","target_label_ko":"시장","target_upper":"Location","pair_count":25,"ratio":0.13}]},{"source_class":"TradingSession","source_label_ko":"매매시간대","source_origin":"seed","total_claims":69,"matched_claims":66,"top_targets":[{"target_class":"Schedule","target_label_ko":"일정·시간대","target_upper":"Schedule","pair_count":112,"ratio":0.498},{"target_class":"MarketSession","target_label_ko":"장 구분(세션)","target_upper":"Schedule","pair_count":74,"ratio":0.329},{"target_class":"Exchange","target_label_ko":"거래소·시장운영기관","target_upper":"Agent","pair_count":30,"ratio":0.133}]},{"source_class":"Fee","source_label_ko":"수수료","source_origin":"seed","total_claims":56,"matched_claims":51,"top_targets":[{"target_class":"FeeRate","target_label_ko":"수수료율","target_upper":"Quantity","pair_count":37,"ratio":0.322},{"target_class":"CommissionPolicy","target_label_ko":"수수료·비용 규정","target_upper":"Policy","pair_count":31,"ratio":0.27},{"target_class":"LimitAmount","target_label_ko":"한도·금액 기준","target_upper":"Quantity","pair_count":16,"ratio":0.139}]},{"source_class":"Margin","source_label_ko":"증거금","source_origin":"seed","total_claims":46,"matched_claims":45,"top_targets":[{"target_class":"MarginPolicy","target_label_ko":"증거금·미수 규정","target_upper":"Policy","pair_count":30,"ratio":0.263},{"target_class":"Market","target_label_ko":"시장","target_upper":"Location","pair_count":26,"ratio":0.228},{"target_class":"Quantity","target_label_ko":"수치·기준량","target_upper":"Quantity","pair_count":26,"ratio":0.228}]},{"source_class":"VolatilityInterruption","source_label_ko":"변동성완화장치","source_origin":"induced","total_claims":45,"matched_claims":43,"top_targets":[{"target_class":"TradingSystem","target_label_ko":"매매제도·안정화장치","target_upper":"Policy","pair_count":66,"ratio":0.623},{"target_class":"PriceVariationRate","target_label_ko":"가격변동 기준율","target_upper":"Quantity","pair_count":26,"ratio":0.245},{"target_class":"Schedule","target_label_ko":"일정·시간대","target_upper":"Schedule","pair_count":6,"ratio":0.057}]},{"source_class":"CurrencyExchangeProcedure","source_label_ko":"환전절차","source_origin":"induced","total_claims":53,"matched_claims":42,"top_targets":[{"target_class":"Schedule","target_label_ko":"일정·시간대","target_upper":"Schedule","pair_count":41,"ratio":0.466},{"target_class":"Procedure","target_label_ko":"절차","target_upper":"Procedure","pair_count":11,"ratio":0.125},{"target_class":"MarginPolicy","target_label_ko":"증거금·미수 규정","target_upper":"Policy","pair_count":7,"ratio":0.08}]},{"source_class":"Exchange","source_label_ko":"거래소","source_origin":"seed","total_claims":48,"matched_claims":42,"top_targets":[{"target_class":"MarketSession","target_label_ko":"장 구분(세션)","target_upper":"Schedule","pair_count":138,"ratio":0.789},{"target_class":"Market","target_label_ko":"시장","target_upper":"Location","pair_count":14,"ratio":0.08},{"target_class":"Quantity","target_label_ko":"수치·기준량","target_upper":"Quantity","pair_count":10,"ratio":0.057}]},{"source_class":"FractionalShareProduct","source_label_ko":"소수점매매상품","source_origin":"induced","total_claims":41,"matched_claims":40,"top_targets":[{"target_class":"TradingSystem","target_label_ko":"매매제도·안정화장치","target_upper":"Policy","pair_count":13,"ratio":0.194},{"target_class":"Quantity","target_label_ko":"수치·기준량","target_upper":"Quantity","pair_count":11,"ratio":0.164},{"target_class":"Security","target_label_ko":"증권·종목","target_upper":"Object","pair_count":10,"ratio":0.149}]},{"source_class":"ExtendedHoursSession","source_label_ko":"시간외·확장시장","source_origin":"seed","total_claims":44,"matched_claims":39,"top_targets":[{"target_class":"MarketSession","target_label_ko":"장 구분(세션)","target_upper":"Schedule","pair_count":50,"ratio":0.595},{"target_class":"Schedule","target_label_ko":"일정·시간대","target_upper":"Schedule","pair_count":27,"ratio":0.321},{"target_class":"TradingSystem","target_label_ko":"매매제도·안정화장치","target_upper":"Policy","pair_count":3,"ratio":0.036}]},{"source_class":"Rule","source_label_ko":"규정","source_origin":"seed","total_claims":43,"matched_claims":36,"top_targets":[{"target_class":"TradingSystem","target_label_ko":"매매제도·안정화장치","target_upper":"Policy","pair_count":15,"ratio":0.349},{"target_class":"Schedule","target_label_ko":"일정·시간대","target_upper":"Schedule","pair_count":6,"ratio":0.14},{"target_class":"Condition","target_label_ko":"조건·예외","target_upper":"Condition","pair_count":5,"ratio":0.116}]},{"source_class":"AfterMarketSession","source_label_ko":"애프터마켓","source_origin":"induced","total_claims":37,"matched_claims":34,"top_targets":[{"target_class":"MarketSession","target_label_ko":"장 구분(세션)","target_upper":"Schedule","pair_count":90,"ratio":0.756},{"target_class":"Schedule","target_label_ko":"일정·시간대","target_upper":"Schedule","pair_count":26,"ratio":0.218},{"target_class":"Exchange","target_label_ko":"거래소·시장운영기관","target_upper":"Agent","pair_count":3,"ratio":0.025}]},{"source_class":"DomesticExchange","source_label_ko":"국내거래소","source_origin":"induced","total_claims":37,"matched_claims":31,"top_targets":[{"target_class":"MarketSession","target_label_ko":"장 구분(세션)","target_upper":"Schedule","pair_count":62,"ratio":0.633},{"target_class":"OrderType","target_label_ko":"주문유형","target_upper":"Object","pair_count":9,"ratio":0.092},{"target_class":"Exchange","target_label_ko":"거래소·시장운영기관","target_upper":"Agent","pair_count":8,"ratio":0.082}]},{"source_class":"Settlement","source_label_ko":"결제","source_origin":"seed","total_claims":35,"matched_claims":31,"top_targets":[{"target_class":"Market","target_label_ko":"시장","target_upper":"Location","pair_count":31,"ratio":0.689},{"target_class":"Condition","target_label_ko":"조건·예외","target_upper":"Condition","pair_count":3,"ratio":0.067},{"target_class":"Procedure","target_label_ko":"절차","target_upper":"Procedure","pair_count":3,"ratio":0.067}]},{"source_class":"Tax","source_label_ko":"세금","source_origin":"seed","total_claims":33,"matched_claims":31,"top_targets":[{"target_class":"FeeRate","target_label_ko":"수수료율","target_upper":"Quantity","pair_count":31,"ratio":0.574},{"target_class":"CommissionPolicy","target_label_ko":"수수료·비용 규정","target_upper":"Policy","pair_count":14,"ratio":0.259},{"target_class":"Market","target_label_ko":"시장","target_upper":"Location","pair_count":3,"ratio":0.056}]},{"source_class":"PriceLimit","source_label_ko":"가격제한폭","source_origin":"seed","total_claims":32,"matched_claims":30,"top_targets":[{"target_class":"PriceVariationRate","target_label_ko":"가격변동 기준율","target_upper":"Quantity","pair_count":25,"ratio":0.424},{"target_class":"TradingSystem","target_label_ko":"매매제도·안정화장치","target_upper":"Policy","pair_count":19,"ratio":0.322},{"target_class":"MarketSession","target_label_ko":"장 구분(세션)","target_upper":"Schedule","pair_count":9,"ratio":0.153}]},{"source_class":"TickSize","source_label_ko":"호가단위","source_origin":"seed","total_claims":29,"matched_claims":29,"top_targets":[{"target_class":"Quantity","target_label_ko":"수치·기준량","target_upper":"Quantity","pair_count":72,"ratio":0.637},{"target_class":"Security","target_label_ko":"증권·종목","target_upper":"Object","pair_count":25,"ratio":0.221},{"target_class":"Term","target_label_ko":"용어","target_upper":"Term","pair_count":9,"ratio":0.08}]},{"source_class":"SimpleAuth","source_label_ko":"간편인증","source_origin":"induced","total_claims":28,"matched_claims":28,"top_targets":[{"target_class":"AuthenticationPolicy","target_label_ko":"인증·이체 보안 규정","target_upper":"Policy","pair_count":44,"ratio":0.688},{"target_class":"Certificate","target_label_ko":"인증수단","target_upper":"Object","pair_count":8,"ratio":0.125},{"target_class":"CustomerType","target_label_ko":"고객유형","target_upper":"Agent","pair_count":5,"ratio":0.078}]},{"source_class":"PreMarketSession","source_label_ko":"프리마켓","source_origin":"induced","total_claims":29,"matched_claims":26,"top_targets":[{"target_class":"MarketSession","target_label_ko":"장 구분(세션)","target_upper":"Schedule","pair_count":65,"ratio":0.739},{"target_class":"Schedule","target_label_ko":"일정·시간대","target_upper":"Schedule","pair_count":18,"ratio":0.205},{"target_class":"Exchange","target_label_ko":"거래소·시장운영기관","target_upper":"Agent","pair_count":3,"ratio":0.034}]},{"source_class":"OrderType","source_label_ko":"주문유형","source_origin":"seed","total_claims":27,"matched_claims":24,"top_targets":[{"target_class":"OrderType","target_label_ko":"주문유형","target_upper":"Object","pair_count":24,"ratio":0.649},{"target_class":"Schedule","target_label_ko":"일정·시간대","target_upper":"Schedule","pair_count":6,"ratio":0.162},{"target_class":"Procedure","target_label_ko":"절차","target_upper":"Procedure","pair_count":4,"ratio":0.108}]},{"source_class":"ForeignExchange","source_label_ko":"해외거래소","source_origin":"seed","total_claims":26,"matched_claims":24,"top_targets":[{"target_class":"Market","target_label_ko":"시장","target_upper":"Location","pair_count":12,"ratio":0.308},{"target_class":"MarketSession","target_label_ko":"장 구분(세션)","target_upper":"Schedule","pair_count":11,"ratio":0.282},{"target_class":"OrderType","target_label_ko":"주문유형","target_upper":"Object","pair_count":5,"ratio":0.128}]},{"source_class":"ForcedLiquidation","source_label_ko":"반대매매","source_origin":"induced","total_claims":16,"matched_claims":16,"top_targets":[{"target_class":"ForcedLiquidation","target_label_ko":"반대매매","target_upper":"Procedure","pair_count":11,"ratio":0.44},{"target_class":"Procedure","target_label_ko":"절차","target_upper":"Procedure","pair_count":5,"ratio":0.2},{"target_class":"MarketSession","target_label_ko":"장 구분(세션)","target_upper":"Schedule","pair_count":4,"ratio":0.16}]},{"source_class":"ProcedureStep","source_label_ko":"절차단계","source_origin":"seed","total_claims":20,"matched_claims":15,"top_targets":[{"target_class":"ProcedureStep","target_label_ko":"절차단계","target_upper":"ProcedureStep","pair_count":13,"ratio":0.382},{"target_class":"CertificateProcedure","target_label_ko":"인증서 발급·갱신 절차","target_upper":"Procedure","pair_count":7,"ratio":0.206},{"target_class":"Schedule","target_label_ko":"일정·시간대","target_upper":"Schedule","pair_count":6,"ratio":0.176}]},{"source_class":"ForeignSecurity","source_label_ko":"외화증권","source_origin":"induced","total_claims":18,"matched_claims":15,"top_targets":[{"target_class":"Object","target_label_ko":"대상·항목","target_upper":"Object","pair_count":5,"ratio":0.294},{"target_class":"Security","target_label_ko":"증권·종목","target_upper":"Object","pair_count":5,"ratio":0.294},{"target_class":"Quantity","target_label_ko":"수치·기준량","target_upper":"Quantity","pair_count":3,"ratio":0.176}]},{"source_class":"CapitalGainsTax","source_label_ko":"양도소득세","source_origin":"induced","total_claims":16,"matched_claims":14,"top_targets":[{"target_class":"Policy","target_label_ko":"규정·정책","target_upper":"Policy","pair_count":5,"ratio":0.294},{"target_class":"FeeRate","target_label_ko":"수수료율","target_upper":"Quantity","pair_count":4,"ratio":0.235},{"target_class":"Procedure","target_label_ko":"절차","target_upper":"Procedure","pair_count":3,"ratio":0.176}]},{"source_class":"MidPriceOrder","source_label_ko":"중간가주문","source_origin":"induced","total_claims":16,"matched_claims":14,"top_targets":[{"target_class":"OrderType","target_label_ko":"주문유형","target_upper":"Object","pair_count":16,"ratio":1.0}]},{"source_class":"Charge","source_label_ko":"비용·세금","source_origin":"seed","total_claims":19,"matched_claims":13,"top_targets":[{"target_class":"FeeRate","target_label_ko":"수수료율","target_upper":"Quantity","pair_count":17,"ratio":0.548},{"target_class":"MarginPolicy","target_label_ko":"증거금·미수 규정","target_upper":"Policy","pair_count":6,"ratio":0.194},{"target_class":"Market","target_label_ko":"시장","target_upper":"Location","pair_count":3,"ratio":0.097}]},{"source_class":"DomainConcept","source_label_ko":"업무개념","source_origin":"seed","total_claims":17,"matched_claims":13,"top_targets":[{"target_class":"MarginPolicy","target_label_ko":"증거금·미수 규정","target_upper":"Policy","pair_count":10,"ratio":0.556},{"target_class":"Policy","target_label_ko":"규정·정책","target_upper":"Policy","pair_count":2,"ratio":0.111},{"target_class":"Quantity","target_label_ko":"수치·기준량","target_upper":"Quantity","pair_count":2,"ratio":0.111}]},{"source_class":"MainMarketSession","source_label_ko":"메인마켓","source_origin":"induced","total_claims":12,"matched_claims":12,"top_targets":[{"target_class":"MarketSession","target_label_ko":"장 구분(세션)","target_upper":"Schedule","pair_count":21,"ratio":0.583},{"target_class":"Schedule","target_label_ko":"일정·시간대","target_upper":"Schedule","pair_count":10,"ratio":0.278},{"target_class":"Exchange","target_label_ko":"거래소·시장운영기관","target_upper":"Agent","pair_count":3,"ratio":0.083}]},{"source_class":"MarketOrder","source_label_ko":"시장가주문","source_origin":"induced","total_claims":12,"matched_claims":12,"top_targets":[{"target_class":"OrderType","target_label_ko":"주문유형","target_upper":"Object","pair_count":11,"ratio":0.611},{"target_class":"PriceVariationRate","target_label_ko":"가격변동 기준율","target_upper":"Quantity","pair_count":3,"ratio":0.167},{"target_class":"ExceptionCase","target_label_ko":"예외·제한 사유","target_upper":"Condition","pair_count":1,"ratio":0.056}]},{"source_class":"StopLimitOrder","source_label_ko":"스톱지정가주문","source_origin":"induced","total_claims":12,"matched_claims":12,"top_targets":[{"target_class":"OrderType","target_label_ko":"주문유형","target_upper":"Object","pair_count":11,"ratio":0.846},{"target_class":"MarginPolicy","target_label_ko":"증거금·미수 규정","target_upper":"Policy","pair_count":1,"ratio":0.077},{"target_class":"Procedure","target_label_ko":"절차","target_upper":"Procedure","pair_count":1,"ratio":0.077}]},{"source_class":"SingleAuctionAfterHours","source_label_ko":"시간외단일가","source_origin":"induced","total_claims":12,"matched_claims":11,"top_targets":[{"target_class":"MarketSession","target_label_ko":"장 구분(세션)","target_upper":"Schedule","pair_count":17,"ratio":0.548},{"target_class":"Schedule","target_label_ko":"일정·시간대","target_upper":"Schedule","pair_count":12,"ratio":0.387},{"target_class":"Security","target_label_ko":"증권·종목","target_upper":"Object","pair_count":1,"ratio":0.032}]},{"source_class":"TradingExclusionRule","source_label_ko":"매매제외종목기준","source_origin":"induced","total_claims":8,"matched_claims":7,"top_targets":[{"target_class":"Policy","target_label_ko":"규정·정책","target_upper":"Policy","pair_count":6,"ratio":0.857},{"target_class":"Security","target_label_ko":"증권·종목","target_upper":"Object","pair_count":1,"ratio":0.143}]},{"source_class":"OverseasMarginCall","source_label_ko":"외화미수금","source_origin":"induced","total_claims":7,"matched_claims":7,"top_targets":[{"target_class":"MarginPolicy","target_label_ko":"증거금·미수 규정","target_upper":"Policy","pair_count":5,"ratio":0.312},{"target_class":"Quantity","target_label_ko":"수치·기준량","target_upper":"Quantity","pair_count":3,"ratio":0.188},{"target_class":"Condition","target_label_ko":"조건·예외","target_upper":"Condition","pair_count":2,"ratio":0.125}]},{"source_class":"SecurityProduct","source_label_ko":"증권상품","source_origin":"seed","total_claims":7,"matched_claims":6,"top_targets":[{"target_class":"Object","target_label_ko":"대상·항목","target_upper":"Object","pair_count":4,"ratio":0.5},{"target_class":"Security","target_label_ko":"증권·종목","target_upper":"Object","pair_count":4,"ratio":0.5}]},{"source_class":"LimitOrder","source_label_ko":"지정가주문","source_origin":"induced","total_claims":6,"matched_claims":6,"top_targets":[{"target_class":"OrderType","target_label_ko":"주문유형","target_upper":"Object","pair_count":6,"ratio":1.0}]},{"source_class":"SmartOrderRouting","source_label_ko":"SOR주문","source_origin":"induced","total_claims":5,"matched_claims":4,"top_targets":[{"target_class":"TradingSystem","target_label_ko":"매매제도·안정화장치","target_upper":"Policy","pair_count":6,"ratio":0.857},{"target_class":"OrderType","target_label_ko":"주문유형","target_upper":"Object","pair_count":1,"ratio":0.143}]},{"source_class":"CertificateIssuer","source_label_ko":"인증서발급기관","source_origin":"induced","total_claims":4,"matched_claims":4,"top_targets":[{"target_class":"Certificate","target_label_ko":"인증수단","target_upper":"Object","pair_count":2,"ratio":0.286},{"target_class":"CertificateProcedure","target_label_ko":"인증서 발급·갱신 절차","target_upper":"Procedure","pair_count":2,"ratio":0.286},{"target_class":"Schedule","target_label_ko":"일정·시간대","target_upper":"Schedule","pair_count":2,"ratio":0.286}]},{"source_class":"Channel","source_label_ko":"거래채널","source_origin":"seed","total_claims":4,"matched_claims":3,"top_targets":[{"target_class":"Procedure","target_label_ko":"절차","target_upper":"Procedure","pair_count":4,"ratio":1.0}]},{"source_class":"ImmediateOrCancel","source_label_ko":"IOC조건","source_origin":"induced","total_claims":3,"matched_claims":3,"top_targets":[{"target_class":"OrderType","target_label_ko":"주문유형","target_upper":"Object","pair_count":3,"ratio":1.0}]},{"source_class":"BestLimitOrder","source_label_ko":"최유리지정가주문","source_origin":"induced","total_claims":2,"matched_claims":2,"top_targets":[{"target_class":"OrderType","target_label_ko":"주문유형","target_upper":"Object","pair_count":2,"ratio":1.0}]},{"source_class":"BestPriorityLimitOrder","source_label_ko":"최우선지정가주문","source_origin":"induced","total_claims":2,"matched_claims":2,"top_targets":[{"target_class":"OrderType","target_label_ko":"주문유형","target_upper":"Object","pair_count":2,"ratio":1.0}]},{"source_class":"MobileTradingChannel","source_label_ko":"모바일채널","source_origin":"induced","total_claims":2,"matched_claims":2,"top_targets":[{"target_class":"AuthenticationPolicy","target_label_ko":"인증·이체 보안 규정","target_upper":"Policy","pair_count":6,"ratio":0.857},{"target_class":"Procedure","target_label_ko":"절차","target_upper":"Procedure","pair_count":1,"ratio":0.143}]},{"source_class":"PcTradingChannel","source_label_ko":"PC채널","source_origin":"induced","total_claims":2,"matched_claims":2,"top_targets":[{"target_class":"Market","target_label_ko":"시장","target_upper":"Location","pair_count":11,"ratio":1.0}]},{"source_class":"AuthMethod","source_label_ko":"인증수단","source_origin":"seed","total_claims":2,"matched_claims":1,"top_targets":[{"target_class":"Procedure","target_label_ko":"절차","target_upper":"Procedure","pair_count":1,"ratio":1.0}]},{"source_class":"BiometricAuth","source_label_ko":"생체인증","source_origin":"induced","total_claims":2,"matched_claims":1,"top_targets":[{"target_class":"AuthenticationPolicy","target_label_ko":"인증·이체 보안 규정","target_upper":"Policy","pair_count":1,"ratio":1.0}]},{"source_class":"PatternAuth","source_label_ko":"패턴인증","source_origin":"induced","total_claims":2,"matched_claims":1,"top_targets":[{"target_class":"AuthenticationPolicy","target_label_ko":"인증·이체 보안 규정","target_upper":"Policy","pair_count":1,"ratio":1.0}]},{"source_class":"PinAuth","source_label_ko":"PIN번호","source_origin":"induced","total_claims":2,"matched_claims":1,"top_targets":[{"target_class":"Certificate","target_label_ko":"인증수단","target_upper":"Object","pair_count":1,"ratio":1.0}]},{"source_class":"AuthErrorLimitRule","source_label_ko":"인증오류제한규정","source_origin":"induced","total_claims":1,"matched_claims":1,"top_targets":[{"target_class":"AuthenticationPolicy","target_label_ko":"인증·이체 보안 규정","target_upper":"Policy","pair_count":1,"ratio":1.0}]}],"links":[{"source":"RegularSession","source_label_ko":"정규장","target":"MarketSession","target_label_ko":"장 구분(세션)","value":384,"ratio":0.877},{"source":"KRX","source_label_ko":"한국거래소","target":"MarketSession","target_label_ko":"장 구분(세션)","value":214,"ratio":0.773},{"source":"AuctionSession","source_label_ko":"단일가·동시호가","target":"MarketSession","target_label_ko":"장 구분(세션)","value":166,"ratio":0.772},{"source":"Market","source_label_ko":"시장","target":"Market","target_label_ko":"시장","value":139,"ratio":0.333},{"source":"Exchange","source_label_ko":"거래소","target":"MarketSession","target_label_ko":"장 구분(세션)","value":138,"ratio":0.789},{"source":"Procedure","source_label_ko":"절차","target":"Procedure","target_label_ko":"절차","value":124,"ratio":0.419},{"source":"TradingSession","source_label_ko":"매매시간대","target":"Schedule","target_label_ko":"일정·시간대","value":112,"ratio":0.498},{"source":"CommissionFee","source_label_ko":"매매수수료","target":"FeeRate","target_label_ko":"수수료율","value":95,"ratio":0.492},{"source":"AfterMarketSession","source_label_ko":"애프터마켓","target":"MarketSession","target_label_ko":"장 구분(세션)","value":90,"ratio":0.756},{"source":"TradingSession","source_label_ko":"매매시간대","target":"MarketSession","target_label_ko":"장 구분(세션)","value":74,"ratio":0.329},{"source":"Market","source_label_ko":"시장","target":"MarketSession","target_label_ko":"장 구분(세션)","value":72,"ratio":0.173},{"source":"TickSize","source_label_ko":"호가단위","target":"Quantity","target_label_ko":"수치·기준량","value":72,"ratio":0.637},{"source":"VolatilityInterruption","source_label_ko":"변동성완화장치","target":"TradingSystem","target_label_ko":"매매제도·안정화장치","value":66,"ratio":0.623},{"source":"PreMarketSession","source_label_ko":"프리마켓","target":"MarketSession","target_label_ko":"장 구분(세션)","value":65,"ratio":0.739},{"source":"DomesticExchange","source_label_ko":"국내거래소","target":"MarketSession","target_label_ko":"장 구분(세션)","value":62,"ratio":0.633},{"source":"Procedure","source_label_ko":"절차","target":"Schedule","target_label_ko":"일정·시간대","value":52,"ratio":0.176},{"source":"CertificateAuth","source_label_ko":"공동인증서","target":"Certificate","target_label_ko":"인증수단","value":51,"ratio":0.425},{"source":"ExtendedHoursSession","source_label_ko":"시간외·확장시장","target":"MarketSession","target_label_ko":"장 구분(세션)","value":50,"ratio":0.595},{"source":"CommissionFee","source_label_ko":"매매수수료","target":"CommissionPolicy","target_label_ko":"수수료·비용 규정","value":48,"ratio":0.249},{"source":"SimpleAuth","source_label_ko":"간편인증","target":"AuthenticationPolicy","target_label_ko":"인증·이체 보안 규정","value":44,"ratio":0.688},{"source":"AuctionSession","source_label_ko":"단일가·동시호가","target":"Schedule","target_label_ko":"일정·시간대","value":43,"ratio":0.2},{"source":"CurrencyExchangeProcedure","source_label_ko":"환전절차","target":"Schedule","target_label_ko":"일정·시간대","value":41,"ratio":0.466},{"source":"RegularSession","source_label_ko":"정규장","target":"Market","target_label_ko":"시장","value":38,"ratio":0.087},{"source":"Fee","source_label_ko":"수수료","target":"FeeRate","target_label_ko":"수수료율","value":37,"ratio":0.322},{"source":"Term","source_label_ko":"용어","target":"Schedule","target_label_ko":"일정·시간대","value":33,"ratio":0.212},{"source":"CertificateAuth","source_label_ko":"공동인증서","target":"CertificateProcedure","target_label_ko":"인증서 발급·갱신 절차","value":31,"ratio":0.258},{"source":"Fee","source_label_ko":"수수료","target":"CommissionPolicy","target_label_ko":"수수료·비용 규정","value":31,"ratio":0.27},{"source":"Settlement","source_label_ko":"결제","target":"Market","target_label_ko":"시장","value":31,"ratio":0.689},{"source":"Tax","source_label_ko":"세금","target":"FeeRate","target_label_ko":"수수료율","value":31,"ratio":0.574},{"source":"Margin","source_label_ko":"증거금","target":"MarginPolicy","target_label_ko":"증거금·미수 규정","value":30,"ratio":0.263},{"source":"Market","source_label_ko":"시장","target":"OrderType","target_label_ko":"주문유형","value":30,"ratio":0.072},{"source":"Procedure","source_label_ko":"절차","target":"CertificateProcedure","target_label_ko":"인증서 발급·갱신 절차","value":30,"ratio":0.101},{"source":"TradingSession","source_label_ko":"매매시간대","target":"Exchange","target_label_ko":"거래소·시장운영기관","value":30,"ratio":0.133},{"source":"ExtendedHoursSession","source_label_ko":"시간외·확장시장","target":"Schedule","target_label_ko":"일정·시간대","value":27,"ratio":0.321},{"source":"AfterMarketSession","source_label_ko":"애프터마켓","target":"Schedule","target_label_ko":"일정·시간대","value":26,"ratio":0.218},{"source":"Margin","source_label_ko":"증거금","target":"Market","target_label_ko":"시장","value":26,"ratio":0.228},{"source":"Margin","source_label_ko":"증거금","target":"Quantity","target_label_ko":"수치·기준량","value":26,"ratio":0.228},{"source":"VolatilityInterruption","source_label_ko":"변동성완화장치","target":"PriceVariationRate","target_label_ko":"가격변동 기준율","value":26,"ratio":0.245},{"source":"CommissionFee","source_label_ko":"매매수수료","target":"Market","target_label_ko":"시장","value":25,"ratio":0.13},{"source":"PriceLimit","source_label_ko":"가격제한폭","target":"PriceVariationRate","target_label_ko":"가격변동 기준율","value":25,"ratio":0.424},{"source":"TickSize","source_label_ko":"호가단위","target":"Security","target_label_ko":"증권·종목","value":25,"ratio":0.221},{"source":"OrderType","source_label_ko":"주문유형","target":"OrderType","target_label_ko":"주문유형","value":24,"ratio":0.649},{"source":"MainMarketSession","source_label_ko":"메인마켓","target":"MarketSession","target_label_ko":"장 구분(세션)","value":21,"ratio":0.583},{"source":"PriceLimit","source_label_ko":"가격제한폭","target":"TradingSystem","target_label_ko":"매매제도·안정화장치","value":19,"ratio":0.322},{"source":"PreMarketSession","source_label_ko":"프리마켓","target":"Schedule","target_label_ko":"일정·시간대","value":18,"ratio":0.205},{"source":"Charge","source_label_ko":"비용·세금","target":"FeeRate","target_label_ko":"수수료율","value":17,"ratio":0.548},{"source":"SingleAuctionAfterHours","source_label_ko":"시간외단일가","target":"MarketSession","target_label_ko":"장 구분(세션)","value":17,"ratio":0.548},{"source":"Fee","source_label_ko":"수수료","target":"LimitAmount","target_label_ko":"한도·금액 기준","value":16,"ratio":0.139},{"source":"KRX","source_label_ko":"한국거래소","target":"OrderType","target_label_ko":"주문유형","value":16,"ratio":0.058},{"source":"MidPriceOrder","source_label_ko":"중간가주문","target":"OrderType","target_label_ko":"주문유형","value":16,"ratio":1.0},{"source":"Term","source_label_ko":"용어","target":"Policy","target_label_ko":"규정·정책","value":16,"ratio":0.103},{"source":"Rule","source_label_ko":"규정","target":"TradingSystem","target_label_ko":"매매제도·안정화장치","value":15,"ratio":0.349},{"source":"Term","source_label_ko":"용어","target":"TradingSystem","target_label_ko":"매매제도·안정화장치","value":15,"ratio":0.096},{"source":"Exchange","source_label_ko":"거래소","target":"Market","target_label_ko":"시장","value":14,"ratio":0.08},{"source":"Tax","source_label_ko":"세금","target":"CommissionPolicy","target_label_ko":"수수료·비용 규정","value":14,"ratio":0.259},{"source":"FractionalShareProduct","source_label_ko":"소수점매매상품","target":"TradingSystem","target_label_ko":"매매제도·안정화장치","value":13,"ratio":0.194},{"source":"ProcedureStep","source_label_ko":"절차단계","target":"ProcedureStep","target_label_ko":"절차단계","value":13,"ratio":0.382},{"source":"ForeignExchange","source_label_ko":"해외거래소","target":"Market","target_label_ko":"시장","value":12,"ratio":0.308},{"source":"SingleAuctionAfterHours","source_label_ko":"시간외단일가","target":"Schedule","target_label_ko":"일정·시간대","value":12,"ratio":0.387},{"source":"CurrencyExchangeProcedure","source_label_ko":"환전절차","target":"Procedure","target_label_ko":"절차","value":11,"ratio":0.125},{"source":"ForcedLiquidation","source_label_ko":"반대매매","target":"ForcedLiquidation","target_label_ko":"반대매매","value":11,"ratio":0.44},{"source":"ForeignExchange","source_label_ko":"해외거래소","target":"MarketSession","target_label_ko":"장 구분(세션)","value":11,"ratio":0.282},{"source":"FractionalShareProduct","source_label_ko":"소수점매매상품","target":"Quantity","target_label_ko":"수치·기준량","value":11,"ratio":0.164},{"source":"KRX","source_label_ko":"한국거래소","target":"Market","target_label_ko":"시장","value":11,"ratio":0.04},{"source":"MarketOrder","source_label_ko":"시장가주문","target":"OrderType","target_label_ko":"주문유형","value":11,"ratio":0.611},{"source":"PcTradingChannel","source_label_ko":"PC채널","target":"Market","target_label_ko":"시장","value":11,"ratio":1.0},{"source":"StopLimitOrder","source_label_ko":"스톱지정가주문","target":"OrderType","target_label_ko":"주문유형","value":11,"ratio":0.846},{"source":"DomainConcept","source_label_ko":"업무개념","target":"MarginPolicy","target_label_ko":"증거금·미수 규정","value":10,"ratio":0.556},{"source":"Exchange","source_label_ko":"거래소","target":"Quantity","target_label_ko":"수치·기준량","value":10,"ratio":0.057},{"source":"FractionalShareProduct","source_label_ko":"소수점매매상품","target":"Security","target_label_ko":"증권·종목","value":10,"ratio":0.149},{"source":"MainMarketSession","source_label_ko":"메인마켓","target":"Schedule","target_label_ko":"일정·시간대","value":10,"ratio":0.278},{"source":"DomesticExchange","source_label_ko":"국내거래소","target":"OrderType","target_label_ko":"주문유형","value":9,"ratio":0.092},{"source":"PriceLimit","source_label_ko":"가격제한폭","target":"MarketSession","target_label_ko":"장 구분(세션)","value":9,"ratio":0.153},{"source":"TickSize","source_label_ko":"호가단위","target":"Term","target_label_ko":"용어","value":9,"ratio":0.08},{"source":"CertificateAuth","source_label_ko":"공동인증서","target":"Schedule","target_label_ko":"일정·시간대","value":8,"ratio":0.067},{"source":"DomesticExchange","source_label_ko":"국내거래소","target":"Exchange","target_label_ko":"거래소·시장운영기관","value":8,"ratio":0.082},{"source":"SimpleAuth","source_label_ko":"간편인증","target":"Certificate","target_label_ko":"인증수단","value":8,"ratio":0.125},{"source":"CurrencyExchangeProcedure","source_label_ko":"환전절차","target":"MarginPolicy","target_label_ko":"증거금·미수 규정","value":7,"ratio":0.08},{"source":"ProcedureStep","source_label_ko":"절차단계","target":"CertificateProcedure","target_label_ko":"인증서 발급·갱신 절차","value":7,"ratio":0.206},{"source":"RegularSession","source_label_ko":"정규장","target":"OrderType","target_label_ko":"주문유형","value":7,"ratio":0.016},{"source":"Charge","source_label_ko":"비용·세금","target":"MarginPolicy","target_label_ko":"증거금·미수 규정","value":6,"ratio":0.194},{"source":"LimitOrder","source_label_ko":"지정가주문","target":"OrderType","target_label_ko":"주문유형","value":6,"ratio":1.0},{"source":"MobileTradingChannel","source_label_ko":"모바일채널","target":"AuthenticationPolicy","target_label_ko":"인증·이체 보안 규정","value":6,"ratio":0.857},{"source":"OrderType","source_label_ko":"주문유형","target":"Schedule","target_label_ko":"일정·시간대","value":6,"ratio":0.162},{"source":"ProcedureStep","source_label_ko":"절차단계","target":"Schedule","target_label_ko":"일정·시간대","value":6,"ratio":0.176},{"source":"Rule","source_label_ko":"규정","target":"Schedule","target_label_ko":"일정·시간대","value":6,"ratio":0.14},{"source":"SmartOrderRouting","source_label_ko":"SOR주문","target":"TradingSystem","target_label_ko":"매매제도·안정화장치","value":6,"ratio":0.857},{"source":"TradingExclusionRule","source_label_ko":"매매제외종목기준","target":"Policy","target_label_ko":"규정·정책","value":6,"ratio":0.857},{"source":"VolatilityInterruption","source_label_ko":"변동성완화장치","target":"Schedule","target_label_ko":"일정·시간대","value":6,"ratio":0.057},{"source":"CapitalGainsTax","source_label_ko":"양도소득세","target":"Policy","target_label_ko":"규정·정책","value":5,"ratio":0.294},{"source":"ForcedLiquidation","source_label_ko":"반대매매","target":"Procedure","target_label_ko":"절차","value":5,"ratio":0.2},{"source":"ForeignExchange","source_label_ko":"해외거래소","target":"OrderType","target_label_ko":"주문유형","value":5,"ratio":0.128},{"source":"ForeignSecurity","source_label_ko":"외화증권","target":"Object","target_label_ko":"대상·항목","value":5,"ratio":0.294},{"source":"ForeignSecurity","source_label_ko":"외화증권","target":"Security","target_label_ko":"증권·종목","value":5,"ratio":0.294},{"source":"OverseasMarginCall","source_label_ko":"외화미수금","target":"MarginPolicy","target_label_ko":"증거금·미수 규정","value":5,"ratio":0.312},{"source":"Rule","source_label_ko":"규정","target":"Condition","target_label_ko":"조건·예외","value":5,"ratio":0.116},{"source":"SimpleAuth","source_label_ko":"간편인증","target":"CustomerType","target_label_ko":"고객유형","value":5,"ratio":0.078},{"source":"CapitalGainsTax","source_label_ko":"양도소득세","target":"FeeRate","target_label_ko":"수수료율","value":4,"ratio":0.235},{"source":"Channel","source_label_ko":"거래채널","target":"Procedure","target_label_ko":"절차","value":4,"ratio":1.0},{"source":"ForcedLiquidation","source_label_ko":"반대매매","target":"MarketSession","target_label_ko":"장 구분(세션)","value":4,"ratio":0.16},{"source":"OrderType","source_label_ko":"주문유형","target":"Procedure","target_label_ko":"절차","value":4,"ratio":0.108},{"source":"SecurityProduct","source_label_ko":"증권상품","target":"Object","target_label_ko":"대상·항목","value":4,"ratio":0.5},{"source":"SecurityProduct","source_label_ko":"증권상품","target":"Security","target_label_ko":"증권·종목","value":4,"ratio":0.5},{"source":"AfterMarketSession","source_label_ko":"애프터마켓","target":"Exchange","target_label_ko":"거래소·시장운영기관","value":3,"ratio":0.025},{"source":"AuctionSession","source_label_ko":"단일가·동시호가","target":"TradingSystem","target_label_ko":"매매제도·안정화장치","value":3,"ratio":0.014},{"source":"CapitalGainsTax","source_label_ko":"양도소득세","target":"Procedure","target_label_ko":"절차","value":3,"ratio":0.176},{"source":"Charge","source_label_ko":"비용·세금","target":"Market","target_label_ko":"시장","value":3,"ratio":0.097},{"source":"ExtendedHoursSession","source_label_ko":"시간외·확장시장","target":"TradingSystem","target_label_ko":"매매제도·안정화장치","value":3,"ratio":0.036},{"source":"ForeignSecurity","source_label_ko":"외화증권","target":"Quantity","target_label_ko":"수치·기준량","value":3,"ratio":0.176},{"source":"ImmediateOrCancel","source_label_ko":"IOC조건","target":"OrderType","target_label_ko":"주문유형","value":3,"ratio":1.0},{"source":"MainMarketSession","source_label_ko":"메인마켓","target":"Exchange","target_label_ko":"거래소·시장운영기관","value":3,"ratio":0.083},{"source":"MarketOrder","source_label_ko":"시장가주문","target":"PriceVariationRate","target_label_ko":"가격변동 기준율","value":3,"ratio":0.167},{"source":"OverseasMarginCall","source_label_ko":"외화미수금","target":"Quantity","target_label_ko":"수치·기준량","value":3,"ratio":0.188},{"source":"PreMarketSession","source_label_ko":"프리마켓","target":"Exchange","target_label_ko":"거래소·시장운영기관","value":3,"ratio":0.034},{"source":"Settlement","source_label_ko":"결제","target":"Condition","target_label_ko":"조건·예외","value":3,"ratio":0.067},{"source":"Settlement","source_label_ko":"결제","target":"Procedure","target_label_ko":"절차","value":3,"ratio":0.067},{"source":"Tax","source_label_ko":"세금","target":"Market","target_label_ko":"시장","value":3,"ratio":0.056},{"source":"BestLimitOrder","source_label_ko":"최유리지정가주문","target":"OrderType","target_label_ko":"주문유형","value":2,"ratio":1.0},{"source":"BestPriorityLimitOrder","source_label_ko":"최우선지정가주문","target":"OrderType","target_label_ko":"주문유형","value":2,"ratio":1.0},{"source":"CertificateIssuer","source_label_ko":"인증서발급기관","target":"Certificate","target_label_ko":"인증수단","value":2,"ratio":0.286},{"source":"CertificateIssuer","source_label_ko":"인증서발급기관","target":"CertificateProcedure","target_label_ko":"인증서 발급·갱신 절차","value":2,"ratio":0.286},{"source":"CertificateIssuer","source_label_ko":"인증서발급기관","target":"Schedule","target_label_ko":"일정·시간대","value":2,"ratio":0.286},{"source":"DomainConcept","source_label_ko":"업무개념","target":"Policy","target_label_ko":"규정·정책","value":2,"ratio":0.111},{"source":"DomainConcept","source_label_ko":"업무개념","target":"Quantity","target_label_ko":"수치·기준량","value":2,"ratio":0.111},{"source":"OverseasMarginCall","source_label_ko":"외화미수금","target":"Condition","target_label_ko":"조건·예외","value":2,"ratio":0.125},{"source":"AuthErrorLimitRule","source_label_ko":"인증오류제한규정","target":"AuthenticationPolicy","target_label_ko":"인증·이체 보안 규정","value":1,"ratio":1.0},{"source":"AuthMethod","source_label_ko":"인증수단","target":"Procedure","target_label_ko":"절차","value":1,"ratio":1.0},{"source":"BiometricAuth","source_label_ko":"생체인증","target":"AuthenticationPolicy","target_label_ko":"인증·이체 보안 규정","value":1,"ratio":1.0},{"source":"MarketOrder","source_label_ko":"시장가주문","target":"ExceptionCase","target_label_ko":"예외·제한 사유","value":1,"ratio":0.056},{"source":"MobileTradingChannel","source_label_ko":"모바일채널","target":"Procedure","target_label_ko":"절차","value":1,"ratio":0.143},{"source":"PatternAuth","source_label_ko":"패턴인증","target":"AuthenticationPolicy","target_label_ko":"인증·이체 보안 규정","value":1,"ratio":1.0},{"source":"PinAuth","source_label_ko":"PIN번호","target":"Certificate","target_label_ko":"인증수단","value":1,"ratio":1.0},{"source":"SingleAuctionAfterHours","source_label_ko":"시간외단일가","target":"Security","target_label_ko":"증권·종목","value":1,"ratio":0.032},{"source":"SmartOrderRouting","source_label_ko":"SOR주문","target":"OrderType","target_label_ko":"주문유형","value":1,"ratio":0.143},{"source":"StopLimitOrder","source_label_ko":"스톱지정가주문","target":"MarginPolicy","target_label_ko":"증거금·미수 규정","value":1,"ratio":0.077},{"source":"StopLimitOrder","source_label_ko":"스톱지정가주문","target":"Procedure","target_label_ko":"절차","value":1,"ratio":0.077},{"source":"TradingExclusionRule","source_label_ko":"매매제외종목기준","target":"Security","target_label_ko":"증권·종목","value":1,"ratio":0.143}]},"coverage":{"primary_pair":["v1","v2"],"overall":{"v1->v2":{"source_system":"v1","target_system":"v2","covered_claims":1847,"total_claims":2064,"claim_ratio":0.895,"covered_spans":1937,"total_spans":2175,"span_ratio":0.891,"common_chunk_covered_claims":1847,"common_chunk_total_claims":2046,"common_chunk_claim_ratio":0.903},"v2->v1":{"source_system":"v2","target_system":"v1","covered_claims":2417,"total_claims":3411,"claim_ratio":0.709,"covered_spans":2476,"total_spans":3507,"span_ratio":0.706,"common_chunk_covered_claims":2417,"common_chunk_total_claims":3102,"common_chunk_claim_ratio":0.779}},"chunk_overlap":{"shared_chunks":411,"source_only_chunks":8,"target_only_chunks":117},"by_document":[{"doc_id":"D01","title":"교육자료_매매제도(KRX)_테스트용","systems":{"v1":{"claims":300,"spans":317},"v2":{"claims":493,"spans":515}},"pairs":{"v1->v2":{"covered_claims":272,"total_claims":300,"claim_ratio":0.907,"covered_spans":287,"total_spans":317,"span_ratio":0.905},"v2->v1":{"covered_claims":387,"total_claims":493,"claim_ratio":0.785,"covered_spans":394,"total_spans":515,"span_ratio":0.765}}},{"doc_id":"D02","title":"교육자료_매매제도(NXT)_테스트용","systems":{"v1":{"claims":243,"spans":248},"v2":{"claims":337,"spans":342}},"pairs":{"v1->v2":{"covered_claims":220,"total_claims":243,"claim_ratio":0.905,"covered_spans":220,"total_spans":248,"span_ratio":0.887},"v2->v1":{"covered_claims":272,"total_claims":337,"claim_ratio":0.807,"covered_spans":277,"total_spans":342,"span_ratio":0.81}}},{"doc_id":"D03","title":"교육자료_해외주식 이론_테스트용","systems":{"v1":{"claims":523,"spans":532},"v2":{"claims":812,"spans":817}},"pairs":{"v1->v2":{"covered_claims":470,"total_claims":523,"claim_ratio":0.899,"covered_spans":478,"total_spans":532,"span_ratio":0.898},"v2->v1":{"covered_claims":557,"total_claims":812,"claim_ratio":0.686,"covered_spans":562,"total_spans":817,"span_ratio":0.688}}},{"doc_id":"D04","title":"교육자료_해외주식 주요 매매실무_테스트용","systems":{"v1":{"claims":209,"spans":212},"v2":{"claims":359,"spans":363}},"pairs":{"v1->v2":{"covered_claims":184,"total_claims":209,"claim_ratio":0.88,"covered_spans":187,"total_spans":212,"span_ratio":0.882},"v2->v1":{"covered_claims":276,"total_claims":359,"claim_ratio":0.769,"covered_spans":276,"total_spans":363,"span_ratio":0.76}}},{"doc_id":"D05","title":"교육자료_해외주식제도요약_테스트용","systems":{"v1":{"claims":280,"spans":311},"v2":{"claims":528,"spans":578}},"pairs":{"v1->v2":{"covered_claims":237,"total_claims":280,"claim_ratio":0.846,"covered_spans":261,"total_spans":311,"span_ratio":0.839},"v2->v1":{"covered_claims":331,"total_claims":528,"claim_ratio":0.627,"covered_spans":363,"total_spans":578,"span_ratio":0.628}}},{"doc_id":"D06","title":"교육자료_간편인증_테스트용","systems":{"v1":{"claims":44,"spans":48},"v2":{"claims":73,"spans":73}},"pairs":{"v1->v2":{"covered_claims":43,"total_claims":44,"claim_ratio":0.977,"covered_spans":43,"total_spans":48,"span_ratio":0.896},"v2->v1":{"covered_claims":45,"total_claims":73,"claim_ratio":0.616,"covered_spans":45,"total_spans":73,"span_ratio":0.616}}},{"doc_id":"D07","title":"교육자료_공동인증_테스트용","systems":{"v1":{"claims":145,"spans":147},"v2":{"claims":247,"spans":249}},"pairs":{"v1->v2":{"covered_claims":129,"total_claims":145,"claim_ratio":0.89,"covered_spans":130,"total_spans":147,"span_ratio":0.884},"v2->v1":{"covered_claims":163,"total_claims":247,"claim_ratio":0.66,"covered_spans":165,"total_spans":249,"span_ratio":0.663}}},{"doc_id":"D08","title":"업무매뉴얼_매매제도(KRX,NXT)_테스트용","systems":{"v1":{"claims":90,"spans":90},"v2":{"claims":152,"spans":152}},"pairs":{"v1->v2":{"covered_claims":85,"total_claims":90,"claim_ratio":0.944,"covered_spans":85,"total_spans":90,"span_ratio":0.944},"v2->v1":{"covered_claims":117,"total_claims":152,"claim_ratio":0.77,"covered_spans":117,"total_spans":152,"span_ratio":0.77}}},{"doc_id":"D09","title":"업무매뉴얼_해외주식_테스트용","systems":{"v1":{"claims":243,"spans":257},"v2":{"claims":377,"spans":379}},"pairs":{"v1->v2":{"covered_claims":220,"total_claims":243,"claim_ratio":0.905,"covered_spans":233,"total_spans":257,"span_ratio":0.907},"v2->v1":{"covered_claims":259,"total_claims":377,"claim_ratio":0.687,"covered_spans":261,"total_spans":379,"span_ratio":0.689}}},{"doc_id":"D10","title":"업무매뉴얼_간편인증 및 공동인증_테스트용","systems":{"v1":{"claims":13,"spans":13},"v2":{"claims":39,"spans":39}},"pairs":{"v1->v2":{"covered_claims":13,"total_claims":13,"claim_ratio":1.0,"covered_spans":13,"total_spans":13,"span_ratio":1.0},"v2->v1":{"covered_claims":16,"total_claims":39,"claim_ratio":0.41,"covered_spans":16,"total_spans":39,"span_ratio":0.41}}}]},"analysis":{"source":"llm","model":"claude-sonnet-5-5","summary":"v1은 금융 시드 TBox 덕분에 세부 개념(주문유형·인증수단·거래소 계층 등)이 선명하고 계층이 깊지만, 일부 빈 클래스·미사용 속성이 있고 도메인에 종속적이다. v2는 도메인 중립 상위 온톨로지로 더 많은 엔티티·주장(2039/3411)을 포괄하고 빈 클래스가 없지만, 계층이 얕고(max_depth 2) 일부 클래스가 과대 집중되어 세부 변별력이 낮다.","findings":[{"id":"F1","topic":"도메인 중립성 vs 도메인 특화 표현력","advantage":"v2는 Concept 아래 Agent, Policy, Schedule, Quantity, Condition, Document 등 13개 upper 클래스(seed 0)로 시작하므로 금융 외 도메인에도 재사용할 수 있다. v1은 seed 26개로 금융 개념(Margin, PriceLimit, TickSize 등)을 바로 표현해 도메인 질의 적합성이 높다.","weakness":"v1은 모든 seed가 DomainConcept 아래에 있어 금융 외 도메인으로 이식하기 어렵다. v2는 상위 범주가 추상적이라 TickSize, PriceLimit 같은 금융 고유 개념이 독립 클래스로 드러나지 않고 Quantity나 PriceVariationRate에 흡수된다.","evidence_example":"v1: origin_counts seed 26, upper 0, 클래스 PriceLimit·TickSize·Margin. v2: origin_counts seed 0, upper 13, 클래스 Quantity(144 엔티티)·PriceVariationRate."},{"id":"F2","topic":"계층 깊이와 분기 균형","advantage":"v1은 max_depth 4로 Market → Exchange → DomesticExchange → KRX, TradingSession → ExtendedHoursSession → PreMarketSession처럼 세밀한 세분화 경로가 있어 구체화 수준이 높다. v2는 avg_branching_factor 3.182로 v1(3.105)과 비슷하고 구조가 단순해 탐색이 쉽다.","weakness":"v2는 max_depth 2라 사실상 상위 13개 아래 induced 23개가 붙는 평면 구조이며 하위 세분화가 부족하다. v1은 DomainConcept 아래 직계 자식이 매우 많아 분기가 편중되고, 일부 가지(AuthMethod 하위 등)만 깊어 깊이 편차가 크다.","evidence_example":"v1 max_depth 4, KRX(parent DomesticExchange). v2 max_depth 2, MarketSession은 Schedule 직계이며 그 아래 하위 클래스가 없고 엔티티 153·claims 605가 집중됨."},{"id":"F3","topic":"빈 클래스·미사용 속성(스키마 활용도)","advantage":"v2는 empty_class_count 0, unused_property_count 1(0.029)로 스키마가 코퍼스에 밀착해 있다. v1도 빈 클래스 비율 0.017로 낮고 대부분의 속성이 사용된다.","weakness":"v1은 DividendProcedure가 비어 있고 operatedBy, orderableOn, transferLimitPerDay, transferLimitPerTx 등 4개 속성이 미사용(0.1)이라 정의만 있고 데이터가 없는 항목이 있다. v2도 locatedIn(Concept→Location)이 사용 0건이며, 범용 속성(description 947, value 357)에 사용이 편중되어 있다.","evidence_example":"v1 empty_class_count 1(DividendProcedure 0/0), unused_property_count 4. v2 unused_property_count 1(locatedIn 0), description 947건·startTime 335건."},{"id":"F4","topic":"속성 설계의 정밀도와 범용성","advantage":"v1은 domain/range가 구체적이다(allowsOrderType: Market→OrderType, issuedBy: CertificateAuth→CertificateIssuer, marginRate: Margin→decimal). 그래서 타입 검증과 추론에 유리하다. v2는 hasQuantity, hasSchedule, requires 등 범용 관계로 relationship_richness 0.375, attribute_richness 0.389를 보여 v1(0.272, 0.3)보다 높다.","weakness":"v2의 속성은 domain이 Concept인 경우가 많아(appliesTo, availableOn, requires) 제약력이 약하고 의미가 모호하다. v1은 속성이 금융 시드에 맞춰져 있어 새 도메인 문서에서는 재사용이 제한되고, 일부는 domain이 DomainConcept로 넓다(amount, description).","evidence_example":"v1 allowsOrderType(Market→OrderType, 112건), 속성 40개. v2 availableOn(Concept→Channel, 110건), requires(Concept→Concept, 52건), 속성 35개."},{"id":"F5","topic":"OntoClean 정합성","advantage":"두 시스템 모두 ontoclean_violations 0으로 명시적 위반이 없다. v2는 Condition·ProcedureStep·CustomerType·ExceptionCase를 non-rigid로, TradingChannel을 anti-rigid로 일관되게 구분해 역할·상태 개념이 분리되어 있다.","weakness":"v1에서 Channel(anti-rigid)이 rigid인 DomainConcept의 하위이고, ProcedureStep(non-rigid)도 마찬가지다. 이는 엄격한 OntoClean 관점에서는 rigid 상위 아래 비rigid 하위가 놓인 구조적 긴장이다. v2도 Concept(rigid) 아래 Channel(anti-rigid)과 Condition(non-rigid)이 있어 같은 문제가 있으며, 위반 0이라는 수치가 메타 속성 태깅의 타당성까지 보장하지는 않는다.","evidence_example":"v1 Channel anti-rigid, MobileTradingChannel·PcTradingChannel anti-rigid, FractionalShareProduct non-rigid. v2 Channel anti-rigid, Condition non-rigid, CustomerType non-rigid, 위반 0/0."},{"id":"F6","topic":"클래스 대응 수렴도(v1→v2 매핑)","advantage":"v1→v2 대응은 55개 소스 클래스가 정렬되고 주장 1847/2064(89.5%)가 매칭된다. 일부 클래스는 명확히 수렴한다(Fee→FeeRate·CommissionPolicy, CommissionFee→FeeRate 49.2%, VolatilityInterruption→TradingSystem 62.3%, Procedure→Procedure 41.9%).","weakness":"v1의 여러 세부 클래스가 v2의 소수 클래스로 흡수되어 many-to-one 병합이 크다. RegularSession·AuctionSession·KRX·Exchange가 모두 MarketSession(77~88%)으로 몰려 세션·거래소·시장 구분이 사라진다. 또 Term이나 CurrencyExchangeProcedure는 Schedule로 분산·오배치되어 일관된 대응이 되지 않는다.","evidence_example":"RegularSession→MarketSession 0.877, AuctionSession→MarketSession 0.772, KRX→MarketSession 0.773, Exchange→MarketSession 0.789, CurrencyExchangeProcedure→Schedule 0.466, Term→Schedule 0.212."},{"id":"F7","topic":"코퍼스 커버리지의 비대칭성","advantage":"v2는 엔티티 2039, 주장 3411로 v1(865, 2064)보다 추출량이 많고, v1 주장의 89.5%를 포괄한다. v1은 v2 주장 중 70.9%를 포괄해 상호 보완성이 어느 정도 있다.","weakness":"v2→v1 커버리지가 0.709(공통 청크 기준 0.779)로 낮아, v2가 추출한 상당수가 v1에 없다. 이는 v2의 추가 추출이 가치 있는 신규 지식인지 중복·과잉 분절인지 이 지표만으로는 구분되지 않는다. 또 v2에만 있는 청크가 117개로 v1 전용 8개보다 훨씬 많아 처리 범위 자체가 다르다.","evidence_example":"v1->v2 claim_ratio 0.895, v2->v1 claim_ratio 0.709, common_chunk 비율 0.903 vs 0.779, shared_chunks 411, source_only 8, target_only 117."},{"id":"F8","topic":"문서별 커버리지 격차","advantage":"v1→v2 방향은 모든 문서에서 0.846~1.0으로 고르게 높다(D06 0.977, D10 1.0, D08 0.944). v2는 v1 지식을 문서 유형(교육자료·업무매뉴얼) 구분 없이 안정적으로 수용한다.","weakness":"v2→v1은 문서 편차가 크다. D10은 0.41(16/39), D06은 0.616, D05는 0.627, D07은 0.66이다. 인증 계열 문서에서 v2가 v1보다 훨씬 많은 주장을 추출하는데 v1 스키마가 이를 표현하지 못한다. 반대로 v2의 추가분이 인증 문서에서 과분절된 것일 가능성도 있어 정밀도 검증이 필요하다.","evidence_example":"D10 v1 claims 13 vs v2 claims 39, v2->v1 0.41. D06 v1 44 vs v2 73, 0.616. D01 v2->v1 0.785, D02 0.807."}]}},"rdb":{"schema_version":1,"generated_at":"2026-12-18T20:46:04","systems":{"v1":{"db":"out/v1_full/kms.db","tables":[{"name":"chunk","rows":1297},{"name":"chunk_fts","rows":1297},{"name":"claim","rows":2064},{"name":"claim_provenance","rows":2175},{"name":"conflict_queue","rows":37},{"name":"coverage_statement","rows":27},{"name":"document","rows":10},{"name":"entity","rows":865},{"name":"entity_alias","rows":1207},{"name":"entity_closure","rows":881},{"name":"onto_class","rows":60},{"name":"onto_property","rows":40},{"name":"pipeline_run","rows":8},{"name":"qa_log","rows":177},{"name":"rejected_claim","rows":176},{"name":"unresolved_alias","rows":337}],"claim_status":{"ACTIVE":1995,"CONFLICT":67,"SUPERSEDED":2},"routes":{"NEW":1761,"IDEMPOTENT_REPLAY":0,"CORROBORATION":0,"SPECIFICITY_OVERRIDE":264,"SUPERSEDE":2,"CONFLICT":37},"gate_decisions":{"source":"pipeline_run","NEW":1761,"REJECT:FAIL_VALUE_NOT_IN_QUOTE":60,"REJECT:FAIL_SCHEMA":112,"IDEMPOTENT_REPLAY":89,"SPECIFICITY_OVERRIDE":264,"REJECT:FAIL_QUOTE_NOT_FOUND":4,"CONFLICT":37,"CORROBORATION":26,"SUPERSEDE":2},"rejections":{"total":176,"by_reason":{"FAIL_QUOTE_NOT_FOUND":4,"FAIL_SCHEMA":112,"FAIL_VALUE_NOT_IN_QUOTE":60},"reject_rate":0.0786},"provenance":{"total":2175,"verified":2175,"verified_rate":1.0,"by_role":{"CORROBORATION":111,"PRIMARY":2064},"claims_with_multi_source":25},"claims_per_doc":[{"doc_id":"D01","title":"교육자료_매매제도(KRX)_테스트용","doc_type":"교육자료","claims":300,"chunks":203},{"doc_id":"D02","title":"교육자료_매매제도(NXT)_테스트용","doc_type":"교육자료","claims":243,"chunks":124},{"doc_id":"D03","title":"교육자료_해외주식 이론_테스트용","doc_type":"교육자료","claims":523,"chunks":389},{"doc_id":"D04","title":"교육자료_해외주식 주요 매매실무_테스트용","doc_type":"교육자료","claims":209,"chunks":199},{"doc_id":"D05","title":"교육자료_해외주식제도요약_테스트용","doc_type":"교육자료","claims":280,"chunks":54},{"doc_id":"D06","title":"교육자료_간편인증_테스트용","doc_type":"교육자료","claims":44,"chunks":61},{"doc_id":"D07","title":"교육자료_공동인증_테스트용","doc_type":"교육자료","claims":145,"chunks":193},{"doc_id":"D08","title":"업무매뉴얼_매매제도(KRX,NXT)_테스트용","doc_type":"업무매뉴얼","claims":90,"chunks":41},{"doc_id":"D09","title":"업무매뉴얼_해외주식_테스트용","doc_type":"업무매뉴얼","claims":243,"chunks":29},{"doc_id":"D10","title":"업무매뉴얼_간편인증 및 공동인증_테스트용","doc_type":"업무매뉴얼","claims":13,"chunks":4}],"entities":{"total":865,"zero_claim":68,"zero_claim_rate":0.0786,"claims_per_entity":{"min":0,"p50":1,"mean":2.87,"p90":5,"max":76},"histogram":[{"bucket":"0","n":68},{"bucket":"1","n":380},{"bucket":"2-3","n":255},{"bucket":"4-9","n":115},{"bucket":"10+","n":47}],"by_class":[{"class_id":"Term","label_ko":"용어","entities":74,"claims":122},{"class_id":"Procedure","label_ko":"절차","entities":73,"claims":193},{"class_id":"Market","label_ko":"시장","entities":66,"claims":271},{"class_id":"ProcedureStep","label_ko":"절차단계","entities":62,"claims":20},{"class_id":"TickSize","label_ko":"호가단위","entities":42,"claims":29},{"class_id":"RegularSession","label_ko":"정규장","entities":34,"claims":148},{"class_id":"CommissionFee","label_ko":"매매수수료","entities":34,"claims":70},{"class_id":"Fee","label_ko":"수수료","entities":32,"claims":56},{"class_id":"TradingSession","label_ko":"매매시간대","entities":29,"claims":69},{"class_id":"Rule","label_ko":"규정","entities":27,"claims":43},{"class_id":"Tax","label_ko":"세금","entities":26,"claims":33},{"class_id":"Settlement","label_ko":"결제","entities":26,"claims":35},{"class_id":"PriceLimit","label_ko":"가격제한폭","entities":26,"claims":32},{"class_id":"AuctionSession","label_ko":"단일가·동시호가","entities":26,"claims":107},{"class_id":"OrderType","label_ko":"주문유형","entities":25,"claims":27},{"class_id":"Margin","label_ko":"증거금","entities":24,"claims":46},{"class_id":"Currency","label_ko":"통화","entities":16,"claims":0},{"class_id":"CurrencyExchangeProcedure","label_ko":"환전절차","entities":15,"claims":53},{"class_id":"Charge","label_ko":"비용·세금","entities":15,"claims":19},{"class_id":"Exchange","label_ko":"거래소","entities":13,"claims":48},{"class_id":"ForeignExchange","label_ko":"해외거래소","entities":12,"claims":26},{"class_id":"CertificateAuth","label_ko":"공동인증서","entities":12,"claims":85},{"class_id":"Country","label_ko":"국가","entities":11,"claims":0},{"class_id":"ExtendedHoursSession","label_ko":"시간외·확장시장","entities":10,"claims":44},{"class_id":"DomainConcept","label_ko":"업무개념","entities":10,"claims":17}]},"duplicate_suspects":{"count":63,"examples":[{"norm_label":"krx","entities":[{"entity_id":"Exchange:krx","class_id":"Exchange","label":"KRX","claims":2},{"entity_id":"KRX:krx","class_id":"KRX","label":"KRX","claims":76}]},{"norm_label":"nxt","entities":[{"entity_id":"DomesticExchange:nxt","class_id":"DomesticExchange","label":"NXT","claims":40},{"entity_id":"Exchange:nxt","class_id":"Exchange","label":"NXT","claims":37}]},{"norm_label":"정규장","entities":[{"entity_id":"MainMarketSession:정규장","class_id":"MainMarketSession","label":"정규장","claims":14},{"entity_id":"RegularSession:정규장","class_id":"RegularSession","label":"정규장","claims":30}]},{"norm_label":"간편인증","entities":[{"entity_id":"AuthMethod:간편인증","class_id":"AuthMethod","label":"간편인증","claims":2},{"entity_id":"SimpleAuth:간편인증","class_id":"SimpleAuth","label":"간편인증","claims":26}]},{"norm_label":"홍콩","entities":[{"entity_id":"Country:홍콩","class_id":"Country","label":"홍콩","claims":2},{"entity_id":"Exchange:홍콩","class_id":"Exchange","label":"홍콩","claims":1},{"entity_id":"ForeignExchange:홍콩","class_id":"ForeignExchange","label":"홍콩","claims":1},{"entity_id":"Market:홍콩","class_id":"Market","label":"홍콩","claims":22}]},{"norm_label":"해외주식","entities":[{"entity_id":"ForeignSecurity:해외주식","class_id":"ForeignSecurity","label":"해외주식","claims":10},{"entity_id":"Market:해외주식","class_id":"Market","label":"해외주식","claims":13}]},{"norm_label":"시장가","entities":[{"entity_id":"MarketOrder:시장가","class_id":"MarketOrder","label":"시장가","claims":20},{"entity_id":"OrderType:시장가","class_id":"OrderType","label":"시장가","claims":2}]},{"norm_label":"스톱지정가","entities":[{"entity_id":"OrderType:스톱지정가","class_id":"OrderType","label":"스톱지정가","claims":1},{"entity_id":"StopLimitOrder:스톱지정가","class_id":"StopLimitOrder","label":"스톱지정가","claims":18}]},{"norm_label":"주간거래","entities":[{"entity_id":"ExtendedHoursSession:주간거래","class_id":"ExtendedHoursSession","label":"주간거래","claims":9},{"entity_id":"TradingSession:주간거래","class_id":"TradingSession","label":"주간거래","claims":9}]},{"norm_label":"중간가","entities":[{"entity_id":"MidPriceOrder:중간가","class_id":"MidPriceOrder","label":"중간가","claims":17},{"entity_id":"OrderType:중간가","class_id":"OrderType","label":"중간가","claims":1}]}]},"conflicts":{"queue_total":37,"open":37,"claims_in_conflict_status":67,"examples":[{"conflict_id":1,"subject":"해외주식협의수수료","property":"요율(%)","scope":"협의수수료","reason":"functional prop rate has different value in same scope; incoming claim C366e1b5234","status":"OPEN","existing":{"claim_id":"Caa2bbbac9a","value":"0.03%","doc_id":"D03","page":16,"quote":"|0.03%|예탁자산30억이상|거래대금월30억이상|"},"incoming":{"value":"0.05%","doc_id":"D03","page":16,"quote":"|0.05%|예탁자산20억이상|거래대금월20억이상|"}},{"conflict_id":2,"subject":"해외주식협의수수료","property":"요율(%)","scope":"협의수수료","reason":"functional prop rate has different value in same scope; incoming claim C6c1bc81fa8","status":"OPEN","existing":{"claim_id":"Caa2bbbac9a","value":"0.03%","doc_id":"D03","page":16,"quote":"|0.03%|예탁자산30억이상|거래대금월30억이상|"},"incoming":{"value":"0.06%","doc_id":"D03","page":16,"quote":"|0.06%|예탁자산10억이상|거래대금월10억이상|"}},{"conflict_id":3,"subject":"해외주식 협의수수료","property":"요율(%)","scope":"협의수수료","reason":"functional prop rate has different value in same scope; incoming claim Cf16358d78f","status":"OPEN","existing":{"claim_id":"C223e92d1b1","value":"0.03%","doc_id":"D03","page":16,"quote":"|0.03%|예탁자산30억이상|거래대금월30억이상|"},"incoming":{"value":"0.04%","doc_id":"D03","page":16,"quote":"|0.04%|예탁자산10억이상|거래대금월10억이상|"}},{"conflict_id":4,"subject":"해외주식 협의수수료","property":"요율(%)","scope":"협의수수료","reason":"functional prop rate has different value in same scope; incoming claim C8b6c09c37f","status":"OPEN","existing":{"claim_id":"C223e92d1b1","value":"0.03%","doc_id":"D03","page":16,"quote":"|0.03%|예탁자산30억이상|거래대금월30억이상|"},"incoming":{"value":"0.042%","doc_id":"D03","page":16,"quote":"|0.042%|예탁자산5억이상|거래대금월5억이상|"}},{"conflict_id":5,"subject":"해외주식 협의수수료","property":"요율(%)","scope":"협의수수료","reason":"functional prop rate has different value in same scope; incoming claim Cddb136fbb0","status":"OPEN","existing":{"claim_id":"C223e92d1b1","value":"0.03%","doc_id":"D03","page":16,"quote":"|0.03%|예탁자산30억이상|거래대금월30억이상|"},"incoming":{"value":"0.044%","doc_id":"D03","page":16,"quote":"|0.044%|예탁자산1억이상|거래대금월1억이상|"}},{"conflict_id":6,"subject":"홍콩 [참고] 홍콩주식장마감동시호가","property":"시작시각","scope":"","reason":"functional prop startTime has different value in same scope; incoming claim Ccd5739ea4e","status":"OPEN","existing":{"claim_id":"Cf3b8cbf1ae","value":"17:01","doc_id":"D03","page":24,"quote":"[참고] 홍콩주식장마감동시호가- 17:01~17:06"},"incoming":{"value":"17:08","doc_id":"D03","page":25,"quote":"[참고] 홍콩주식장마감동시호가– 17:08~17:10"}},{"conflict_id":7,"subject":"홍콩 [참고] 홍콩주식장마감동시호가","property":"종료시각","scope":"","reason":"functional prop endTime has different value in same scope; incoming claim C80dc3a0ce1","status":"OPEN","existing":{"claim_id":"Cc27d812fca","value":"17:06","doc_id":"D03","page":24,"quote":"[참고] 홍콩주식장마감동시호가- 17:01~17:06"},"incoming":{"value":"17:10","doc_id":"D03","page":25,"quote":"[참고] 홍콩주식장마감동시호가– 17:08~17:10"}},{"conflict_id":8,"subject":"매매수수료","property":"요율(%)","scope":"온라인","reason":"functional prop rate has different value in same scope; incoming claim Ca4d55da4b9","status":"OPEN","existing":{"claim_id":"Cda555fac3b","value":"0.3%","doc_id":"D03","page":20,"quote":"온라인: 0.3%"},"incoming":{"value":"0.23%","doc_id":"D03","page":28,"quote":"수수료: 온라인0.23%, 오프라인0.3%, / 거래세: 없음"}},{"conflict_id":9,"subject":"매매수수료","property":"요율(%)","scope":"오프라인","reason":"functional prop rate has different value in same scope; incoming claim Cfae7a49b7b","status":"OPEN","existing":{"claim_id":"C34e942a673","value":"0.5%","doc_id":"D03","page":20,"quote":"오프라인: 0.5%"},"incoming":{"value":"0.3%","doc_id":"D03","page":28,"quote":"수수료: 온라인0.23%, 오프라인0.3%, / 거래세: 없음"}},{"conflict_id":10,"subject":"정규장","property":"시작시각","scope":"정규장","reason":"functional prop startTime has different value in same scope; incoming claim Caecf91c1ba","status":"OPEN","existing":{"claim_id":"C95019197e8","value":"09:00","doc_id":"D01","page":2,"quote":"**09:00 ~ 15:30**"},"incoming":{"value":"23:30","doc_id":"D03","page":36,"quote":"섬머타임미적용시23:30~"}}]},"views":[{"name":"v_after_market_session","rows":3,"columns":12},{"name":"v_auction_session","rows":30,"columns":12},{"name":"v_auth_error_limit_rule","rows":1,"columns":10},{"name":"v_auth_method","rows":26,"columns":12},{"name":"v_best_limit_order","rows":1,"columns":8},{"name":"v_best_priority_limit_order","rows":1,"columns":8},{"name":"v_biometric_auth","rows":3,"columns":12},{"name":"v_capital_gains_tax","rows":3,"columns":9},{"name":"v_certificate_auth","rows":12,"columns":13},{"name":"v_certificate_issuer","rows":9,"columns":7},{"name":"v_channel","rows":13,"columns":8},{"name":"v_charge","rows":110,"columns":9},{"name":"v_commission_fee","rows":34,"columns":11},{"name":"v_conflict","rows":37,"columns":10},{"name":"v_country","rows":11,"columns":7},{"name":"v_currency","rows":16,"columns":7},{"name":"v_currency_exchange_procedure","rows":15,"columns":9},{"name":"v_dividend_procedure","rows":0,"columns":8},{"name":"v_domain_concept","rows":865,"columns":7},{"name":"v_domestic_exchange","rows":6,"columns":18},{"name":"v_exchange","rows":31,"columns":18},{"name":"v_extended_hours_session","rows":15,"columns":12},{"name":"v_fact","rows":2064,"columns":24},{"name":"v_fee","rows":66,"columns":11},{"name":"v_forced_liquidation","rows":3,"columns":8},{"name":"v_foreign_exchange","rows":12,"columns":18},{"name":"v_foreign_security","rows":7,"columns":8},{"name":"v_fractional_share_product","rows":7,"columns":8},{"name":"v_immediate_or_cancel","rows":4,"columns":7},{"name":"v_krx","rows":4,"columns":18},{"name":"v_limit_order","rows":8,"columns":8},{"name":"v_main_market_session","rows":1,"columns":12},{"name":"v_margin","rows":26,"columns":9},{"name":"v_market","rows":97,"columns":17},{"name":"v_market_order","rows":7,"columns":8},{"name":"v_mid_price_order","rows":2,"columns":8},{"name":"v_mobile_trading_channel","rows":2,"columns":8},{"name":"v_order_condition","rows":8,"columns":7},{"name":"v_order_type","rows":48,"columns":8},{"name":"v_otp_auth","rows":2,"columns":12},{"name":"v_overseas_margin_call","rows":2,"columns":10},{"name":"v_pattern_auth","rows":2,"columns":12},{"name":"v_pc_trading_channel","rows":2,"columns":8},{"name":"v_pin_auth","rows":1,"columns":12},{"name":"v_pre_market_session","rows":2,"columns":12},{"name":"v_price_limit","rows":26,"columns":9},{"name":"v_procedure","rows":91,"columns":8},{"name":"v_procedure_step","rows":62,"columns":9},{"name":"v_provenance","rows":2175,"columns":12},{"name":"v_regular_session","rows":35,"columns":12},{"name":"v_rule","rows":39,"columns":10},{"name":"v_security_product","rows":22,"columns":8},{"name":"v_settlement","rows":26,"columns":9},{"name":"v_simple_auth","rows":2,"columns":17},{"name":"v_single_auction_after_hours","rows":4,"columns":12},{"name":"v_smart_order_routing","rows":1,"columns":8},{"name":"v_stop_limit_order","rows":3,"columns":8},{"name":"v_tax","rows":29,"columns":9},{"name":"v_term","rows":74,"columns":7},{"name":"v_tick_size","rows":42,"columns":7},{"name":"v_trading_exclusion_rule","rows":3,"columns":10},{"name":"v_trading_session","rows":109,"columns":12},{"name":"v_volatility_interruption","rows":8,"columns":10}],"coverage":{"total":27,"approved":0},"unresolved_aliases":337},"v2":{"db":"out/v2_full/kms.db","tables":[{"name":"chunk","rows":1297},{"name":"chunk_fts","rows":1297},{"name":"claim","rows":3411},{"name":"claim_provenance","rows":3507},{"name":"conflict_queue","rows":18},{"name":"coverage_statement","rows":42},{"name":"document","rows":10},{"name":"entity","rows":2039},{"name":"entity_alias","rows":2670},{"name":"entity_card","rows":3441},{"name":"entity_closure","rows":2062},{"name":"onto_class","rows":36},{"name":"onto_property","rows":35},{"name":"pipeline_run","rows":10},{"name":"qa_log","rows":0},{"name":"rejected_claim","rows":144},{"name":"unresolved_alias","rows":630}],"claim_status":{"ACTIVE":3370,"CONFLICT":35,"SUPERSEDED":6},"routes":{"NEW":3257,"IDEMPOTENT_REPLAY":0,"CORROBORATION":0,"SPECIFICITY_OVERRIDE":134,"SUPERSEDE":2,"CONFLICT":18},"gate_decisions":{"source":"pipeline_run","NEW":3257,"SUPERSEDE":2,"REJECT:FAIL_QUOTE_NOT_FOUND":28,"SPECIFICITY_OVERRIDE":134,"REJECT:FAIL_VALUE_NOT_IN_QUOTE":100,"REJECT:FAIL_SCHEMA":16,"IDEMPOTENT_REPLAY":90,"CONFLICT":18,"CORROBORATION":6},"rejections":{"total":144,"by_reason":{"FAIL_QUOTE_NOT_FOUND":28,"FAIL_SCHEMA":16,"FAIL_VALUE_NOT_IN_QUOTE":100},"reject_rate":0.0405},"provenance":{"total":3507,"verified":3507,"verified_rate":1.0,"by_role":{"CORROBORATION":96,"PRIMARY":3411},"claims_with_multi_source":6},"claims_per_doc":[{"doc_id":"D01","title":"교육자료_매매제도(KRX)_테스트용","doc_type":"교육자료","claims":493,"chunks":203},{"doc_id":"D02","title":"교육자료_매매제도(NXT)_테스트용","doc_type":"교육자료","claims":337,"chunks":124},{"doc_id":"D03","title":"교육자료_해외주식 이론_테스트용","doc_type":"교육자료","claims":812,"chunks":389},{"doc_id":"D04","title":"교육자료_해외주식 주요 매매실무_테스트용","doc_type":"교육자료","claims":359,"chunks":199},{"doc_id":"D05","title":"교육자료_해외주식제도요약_테스트용","doc_type":"교육자료","claims":528,"chunks":54},{"doc_id":"D06","title":"교육자료_간편인증_테스트용","doc_type":"교육자료","claims":73,"chunks":61},{"doc_id":"D07","title":"교육자료_공동인증_테스트용","doc_type":"교육자료","claims":247,"chunks":193},{"doc_id":"D08","title":"업무매뉴얼_매매제도(KRX,NXT)_테스트용","doc_type":"업무매뉴얼","claims":152,"chunks":41},{"doc_id":"D09","title":"업무매뉴얼_해외주식_테스트용","doc_type":"업무매뉴얼","claims":377,"chunks":29},{"doc_id":"D10","title":"업무매뉴얼_간편인증 및 공동인증_테스트용","doc_type":"업무매뉴얼","claims":39,"chunks":4}],"entities":{"total":2039,"zero_claim":47,"zero_claim_rate":0.0231,"claims_per_entity":{"min":0,"p50":1,"mean":2.21,"p90":4,"max":35},"histogram":[{"bucket":"0","n":47},{"bucket":"1","n":1016},{"bucket":"2-3","n":722},{"bucket":"4-9","n":203},{"bucket":"10+","n":51}],"by_class":[{"class_id":"Schedule","label_ko":"일정·시간대","entities":222,"claims":320},{"class_id":"Procedure","label_ko":"절차","entities":161,"claims":299},{"class_id":"MarketSession","label_ko":"장 구분(세션)","entities":153,"claims":572},{"class_id":"Quantity","label_ko":"수치·기준량","entities":144,"claims":203},{"class_id":"FeeRate","label_ko":"수수료율","entities":126,"claims":171},{"class_id":"Condition","label_ko":"조건·예외","entities":123,"claims":81},{"class_id":"PriceVariationRate","label_ko":"가격변동 기준율","entities":88,"claims":84},{"class_id":"TradingSystem","label_ko":"매매제도·안정화장치","entities":84,"claims":227},{"class_id":"OrderType","label_ko":"주문유형","entities":84,"claims":168},{"class_id":"LimitAmount","label_ko":"한도·금액 기준","entities":78,"claims":97},{"class_id":"Market","label_ko":"시장","entities":72,"claims":269},{"class_id":"ProcedureStep","label_ko":"절차단계","entities":70,"claims":47},{"class_id":"ExceptionCase","label_ko":"예외·제한 사유","entities":63,"claims":18},{"class_id":"Object","label_ko":"대상·항목","entities":55,"claims":72},{"class_id":"Security","label_ko":"증권·종목","entities":48,"claims":60},{"class_id":"CommissionPolicy","label_ko":"수수료·비용 규정","entities":48,"claims":114},{"class_id":"CertificateProcedure","label_ko":"인증서 발급·갱신 절차","entities":46,"claims":108},{"class_id":"TradingChannel","label_ko":"주문매체","entities":40,"claims":15},{"class_id":"Term","label_ko":"용어","entities":40,"claims":52},{"class_id":"Policy","label_ko":"규정·정책","entities":40,"claims":68},{"class_id":"Certificate","label_ko":"인증수단","entities":36,"claims":64},{"class_id":"CustomerType","label_ko":"고객유형","entities":32,"claims":20},{"class_id":"MarginPolicy","label_ko":"증거금·미수 규정","entities":31,"claims":80},{"class_id":"Account","label_ko":"계좌","entities":26,"claims":26},{"class_id":"Channel","label_ko":"채널·수단","entities":19,"claims":4}]},"duplicate_suspects":{"count":55,"examples":[{"norm_label":"영웅문g","entities":[{"entity_id":"Channel:영웅문g","class_id":"Channel","label":"영웅문G","claims":2},{"entity_id":"TradingChannel:영웅문g","class_id":"TradingChannel","label":"영웅문G","claims":35}]},{"norm_label":"영웅문s#","entities":[{"entity_id":"Channel:영웅문s","class_id":"Channel","label":"영웅문S#","claims":3},{"entity_id":"TradingChannel:영웅문s","class_id":"TradingChannel","label":"영웅문S#","claims":27}]},{"norm_label":"미국주식 원화주문서비스","entities":[{"entity_id":"Policy:미국주식_원화주문서비스","class_id":"Policy","label":"미국주식 원화주문서비스","claims":12},{"entity_id":"TradingSystem:미국주식_원화주문서비스","class_id":"TradingSystem","label":"미국주식 원화주문서비스","claims":17}]},{"norm_label":"09:00~15:20","entities":[{"entity_id":"MarketSession:09001520","class_id":"MarketSession","label":"09:00~15:20","claims":24},{"entity_id":"Schedule:09001520","class_id":"Schedule","label":"09:00~15:20","claims":3}]},{"norm_label":"동경","entities":[{"entity_id":"Exchange:동경","class_id":"Exchange","label":"동경","claims":3},{"entity_id":"Market:동경","class_id":"Market","label":"동경","claims":23}]},{"norm_label":"달러찾기 서비스","entities":[{"entity_id":"Object:달러찾기_서비스","class_id":"Object","label":"달러찾기 서비스","claims":4},{"entity_id":"Procedure:달러찾기_서비스","class_id":"Procedure","label":"달러찾기 서비스","claims":15}]},{"norm_label":"예약주문","entities":[{"entity_id":"MarketSession:예약주문","class_id":"MarketSession","label":"예약주문","claims":6},{"entity_id":"OrderType:예약주문","class_id":"OrderType","label":"예약주문","claims":13}]},{"norm_label":"영웅문4","entities":[{"entity_id":"Channel:영웅문4","class_id":"Channel","label":"영웅문4","claims":2},{"entity_id":"TradingChannel:영웅문4","class_id":"TradingChannel","label":"영웅문4","claims":16}]},{"norm_label":"nxt","entities":[{"entity_id":"Exchange:nxt","class_id":"Exchange","label":"NXT","claims":9},{"entity_id":"Market:nxt","class_id":"Market","label":"NXT","claims":5}]},{"norm_label":"장후시간외","entities":[{"entity_id":"MarketSession:장후시간외","class_id":"MarketSession","label":"장후시간외","claims":10},{"entity_id":"OrderType:장후시간외","class_id":"OrderType","label":"장후시간외","claims":1}]}]},"conflicts":{"queue_total":18,"open":18,"claims_in_conflict_status":35,"examples":[{"conflict_id":1,"subject":"호가 단위(2천원미만)","property":"수치 값","scope":"주권 가격 2천원미만","reason":"functional prop value has different value in same scope; incoming claim Ca7360c96c5","status":"OPEN","existing":{"claim_id":"C5a34c77cae","value":"1원","doc_id":"D01","page":5,"quote":"|**2천원미만**|1원|"},"incoming":{"value":"1","doc_id":"D01","page":17,"quote":"**2천원미만**\u003cbr>**2천원이상~5천원미만**|1원\u003cbr>5원"}},{"conflict_id":2,"subject":"호가 단위(2천원이상~5천원미만)","property":"수치 값","scope":"주권 가격 2천원이상~5천원미만","reason":"functional prop value has different value in same scope; incoming claim Cff1be75b09","status":"OPEN","existing":{"claim_id":"C758cde95ba","value":"5원","doc_id":"D01","page":5,"quote":"|**2천원이상~5천원미만**|5원|"},"incoming":{"value":"5","doc_id":"D01","page":17,"quote":"**2천원미만**\u003cbr>**2천원이상~5천원미만**|1원\u003cbr>5원"}},{"conflict_id":3,"subject":"호가 단위(5천원이상~2만원미만)","property":"수치 값","scope":"주권 가격 5천원이상~2만원미만","reason":"functional prop value has different value in same scope; incoming claim C215e5aa04c","status":"OPEN","existing":{"claim_id":"Cd0891875c5","value":"10원","doc_id":"D01","page":5,"quote":"|**5천원이상~2만원미만**|10원|"},"incoming":{"value":"10","doc_id":"D01","page":17,"quote":"**5천원이상~2만원미만**\u003cbr>**2만원이상~5만원미만**|10원\u003cbr>50원"}},{"conflict_id":4,"subject":"호가 단위(2만원이상~5만원미만)","property":"수치 값","scope":"주권 가격 2만원이상~5만원미만","reason":"functional prop value has different value in same scope; incoming claim C16305c5533","status":"OPEN","existing":{"claim_id":"Cbef1a4f3de","value":"50원","doc_id":"D01","page":5,"quote":"|**2만원이상~5만원미만**|50원|"},"incoming":{"value":"50","doc_id":"D01","page":17,"quote":"**5천원이상~2만원미만**\u003cbr>**2만원이상~5만원미만**|10원\u003cbr>50원"}},{"conflict_id":5,"subject":"호가 단위(5만원이상~20만원미만)","property":"수치 값","scope":"주권 가격 5만원이상~20만원미만","reason":"functional prop value has different value in same scope; incoming claim Cb5be96d65a","status":"OPEN","existing":{"claim_id":"Cf0f98567ad","value":"100원","doc_id":"D01","page":5,"quote":"|**5만원이상~20만원미만**|100원|"},"incoming":{"value":"100","doc_id":"D01","page":17,"quote":"**5만원이상~20만원미만**|100원"}},{"conflict_id":6,"subject":"호가 단위(20만원이상~50만원미만)","property":"수치 값","scope":"주권 가격 20만원이상~50만원미만","reason":"functional prop value has different value in same scope; incoming claim C37536cc825","status":"OPEN","existing":{"claim_id":"C11e9d791f7","value":"500원","doc_id":"D01","page":5,"quote":"|**20만원이상~50만원미만**|500원|"},"incoming":{"value":"500","doc_id":"D01","page":17,"quote":"**20만원이상~50만원미만**|500원"}},{"conflict_id":7,"subject":"호가 단위(50만원이상)","property":"수치 값","scope":"주권 가격 50만원이상","reason":"functional prop value has different value in same scope; incoming claim C9e6a6c15c5","status":"OPEN","existing":{"claim_id":"C9dc4eb1ded","value":"1000원","doc_id":"D01","page":5,"quote":"|**50만원이상**|1,000원|"},"incoming":{"value":"1000","doc_id":"D01","page":17,"quote":"**50만원이상**|1,000원"}},{"conflict_id":8,"subject":"KRX 주문 가능 시간","property":"시작시각","scope":"KRX 주문 가능 시간","reason":"functional prop startTime has different value in same scope; incoming claim C2337859679","status":"OPEN","existing":{"claim_id":"C912727262f","value":"09:00","doc_id":"D02","page":6,"quote":"09:00 ~ 15:20\u003cbr>(취소: ~18:00)"},"incoming":{"value":"08:30","doc_id":"D02","page":7,"quote":"|KRX|08:30 ~ 15:30"}},{"conflict_id":9,"subject":"KRX 주문 가능 시간","property":"종료시각","scope":"KRX 주문 가능 시간","reason":"functional prop endTime has different value in same scope; incoming claim Cdea0a9191e","status":"OPEN","existing":{"claim_id":"Cd496fe28b3","value":"15:20","doc_id":"D02","page":6,"quote":"09:00 ~ 15:20\u003cbr>(취소: ~18:00)"},"incoming":{"value":"15:30","doc_id":"D02","page":7,"quote":"|KRX|08:30 ~ 15:30"}},{"conflict_id":10,"subject":"NXT 체결 가능 시간","property":"종료시각","scope":"NXT 체결 가능 시간","reason":"functional prop endTime has different value in same scope; incoming claim Cffce88e1fd","status":"OPEN","existing":{"claim_id":"C1d80b2a54f","value":"15:20","doc_id":"D02","page":6,"quote":"09:00:30 ~ 15:20"},"incoming":{"value":"20:00","doc_id":"D02","page":7,"quote":"|09:00:30 ~ 20:00"}}]},"views":[{"name":"v_account","rows":26,"columns":18},{"name":"v_account_opening_procedure","rows":18,"columns":19},{"name":"v_agent","rows":55,"columns":18},{"name":"v_application_document","rows":5,"columns":18},{"name":"v_authentication_policy","rows":14,"columns":22},{"name":"v_certificate","rows":36,"columns":20},{"name":"v_certificate_authority","rows":5,"columns":18},{"name":"v_certificate_procedure","rows":46,"columns":19},{"name":"v_channel","rows":59,"columns":18},{"name":"v_commission_policy","rows":48,"columns":20},{"name":"v_concept","rows":2039,"columns":18},{"name":"v_condition","rows":186,"columns":19},{"name":"v_conflict","rows":18,"columns":10},{"name":"v_currency","rows":14,"columns":18},{"name":"v_customer_type","rows":32,"columns":18},{"name":"v_document","rows":13,"columns":18},{"name":"v_exception_case","rows":63,"columns":19},{"name":"v_exchange","rows":15,"columns":18},{"name":"v_fact","rows":3411,"columns":24},{"name":"v_fee_rate","rows":126,"columns":23},{"name":"v_forced_liquidation","rows":10,"columns":19},{"name":"v_limit_amount","rows":78,"columns":23},{"name":"v_location","rows":74,"columns":18},{"name":"v_margin_policy","rows":31,"columns":20},{"name":"v_market","rows":72,"columns":22},{"name":"v_market_session","rows":153,"columns":23},{"name":"v_object","rows":263,"columns":18},{"name":"v_order_type","rows":84,"columns":18},{"name":"v_policy","rows":217,"columns":20},{"name":"v_price_variation_rate","rows":88,"columns":23},{"name":"v_procedure","rows":235,"columns":19},{"name":"v_procedure_step","rows":70,"columns":20},{"name":"v_provenance","rows":3507,"columns":12},{"name":"v_quantity","rows":436,"columns":23},{"name":"v_schedule","rows":375,"columns":22},{"name":"v_security","rows":48,"columns":19},{"name":"v_term","rows":40,"columns":18},{"name":"v_trading_channel","rows":40,"columns":18},{"name":"v_trading_system","rows":84,"columns":20}],"coverage":{"total":42,"approved":0},"unresolved_aliases":630}}},"qa":{"systems":{}},"qualitative":{}}</script>
+  <script>"use strict";
+
+const data = JSON.parse(document.getElementById("comparison-data").textContent);
+const records = value => value && typeof value === "object" && !Array.isArray(value) ? value : {};
+const list = value => Array.isArray(value) ? value : [];
+const ont = records(data.ontology.systems);
+const rdb = records(data.rdb.systems);
+const qa = records(data.qa.systems);
+const qual = records(data.qualitative.systems);
+const discovered = [...new Set([...Object.keys(ont), ...Object.keys(rdb), ...Object.keys(qa), ...Object.keys(qual)])];
+const preferred = [...new Set([...list(data.ontology.system_order), "v1", "v2"])];
+const systems = discovered.length
+  ? [...preferred.filter(id => discovered.includes(id)), ...discovered.filter(id => !preferred.includes(id))]
+  : ["v1", "v2"];
+const colors = ["#c98a00", "#006e62", "#7c426d", "#755e3d", "#146783"];
+const tones = new Map(systems.filter(id => id !== "v1" && id !== "v2").map((id, i) => [id, colors[i % colors.length]]));
+const num = new Intl.NumberFormat("ko-KR", {maximumFractionDigits: 2});
+const percentage = new Intl.NumberFormat("ko-KR", {style: "percent", maximumFractionDigits: 1});
+const count = value => Number.isFinite(value) ? num.format(value) : "—";
+const rate = value => Number.isFinite(value) ? percentage.format(value) : "—";
+const time = value => Number.isFinite(value) ? num.format(value / 1000) + "초" : "—";
+const typeNames = {lookup:"단일 조회", time:"시간", numeric:"수치", procedure:"절차", negative:"부정", compare:"비교", conflict:"충돌", unknown:"미수록"};
+const statusNames = {OK:"답변", UNKNOWN:"미수록", PARTIAL:"부분 답변", CONFLICT:"충돌", TIMEOUT:"시간 초과", ERROR:"오류"};
+const typeName = value => typeNames[value] ?? value ?? "유형 미기록";
+const tone = id => id === "v1" ? "#1f5fbf" : id === "v2" ? "#d7263d" : tones.get(id) ?? colors[0];
+const statusTone = status => status === "OK" ? "good" : status === "ERROR" || status === "CONFLICT" ? "bad" : "warn";
+const systemName = id => ont[id]?.label ?? qa[id]?.label ?? qual[id]?.label ?? rdb[id]?.label ?? id;
+const has = value => value != null && typeof value === "object" && Object.keys(value).length > 0;
+const normalized = value => String(value ?? "").normalize("NFKC").toLocaleLowerCase("ko-KR");
+const readPath = (data, path) => path.split(".").reduce((value, key) => value?.[key], data);
+const by = (source, key) => new Map(list(source).map(row => [row[key], row]));
+const union = lists => [...new Set(lists.flat())];
+
+function el(tag, className = "", ...children) {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  node.append(...children.flat(Infinity).filter(child => child != null && typeof child !== "boolean"));
+  return node;
+}
+
+function setTone(node, id) {
+  node.style.setProperty("--system-color", tone(id));
+  return node;
+}
+
+function systemLabel(id) {
+  return setTone(el("span", "system", el("i"), systemName(id)), id);
+}
+
+const blank = () => el("p", "empty", "데이터 대기");
+const dash = () => el("span", "value-missing", "데이터 대기");
+const tag = (label, type = "") => el("span", "tag " + type, label);
+
+function block(title, body, note) {
+  return el("div", "cluster", el("h3", "", title), body, note && el("p", "note", note));
+}
+
+function fold(title, ...body) {
+  return el("details", "fold", el("summary", "", title), el("div", "fold-content", body));
+}
+
+function scroll(...children) {
+  const container = el("div", "scroll", children);
+  container.tabIndex = 0;
+  container.setAttribute("aria-label", "가로로 스크롤할 수 있는 비교 영역");
+  return container;
+}
+
+function grid(draw) {
+  const node = el("div", "system-grid", systems.map(draw));
+  node.style.setProperty("--systems", systems.length);
+  return node;
+}
+
+function table(columns, dataRows, options = {}) {
+  const {comparison = false, style = "", rowHeaders = false} = options;
+  const head = el("tr", "", columns.map((name, i) => {
+    const cell = el("th", i === 0 && comparison ? "sticky" : "", name);
+    cell.scope = "col";
+    if (comparison && i > 0) setTone(cell, systems[i - 1]);
+    return cell;
+  }));
+  const body = dataRows.map(rows => el("tr", "", rows.map((value, i) => {
+    const cell = el(i === 0 && rowHeaders ? "th" : "td", i === 0 && comparison ? "sticky" : "", value);
+    if (i === 0 && rowHeaders) cell.scope = "row";
+    if (comparison && i > 0) setTone(cell, systems[i - 1]);
+    return cell;
+  })));
+  const element = el("table", "table " + (comparison ? "comparison " : "table-narrow ") + style, el("thead", "", head), el("tbody", "", body));
+  element.style.setProperty("--systems", systems.length);
+  const container = el("div", "frame", element);
+  container.tabIndex = 0;
+  container.setAttribute("aria-label", "비교 표");
+  return container;
+}
+
+function matrix(metrics, style = "") {
+  return table(["지표", ...systems.map(systemLabel)], metrics.map(([label, value]) => [
+    label, ...systems.map(id => value(id) ?? dash()),
+  ]), {comparison: true, style, rowHeaders: true});
+}
+
+function scalar(value, formatter = count, detail) {
+  return Number.isFinite(value) ? el("div", "", el("strong", "", formatter(value)),
+    detail && el("small", "meta", detail)) : null;
+}
+
+function bar(value, id, max, label = count(value)) {
+  if (!Number.isFinite(value)) return dash();
+  const fill = setTone(el("i", "bar-fill"), id);
+  fill.style.width = Math.max(0, Math.min(1, value / Math.max(max, Number.EPSILON))) * 100 + "%";
+  const track = el("span", "bar-track", fill);
+  track.setAttribute("aria-hidden", "true");
+  return el("span", "mini-bar", track, el("strong", "", label));
+}
+
+function summaryFor(id) {
+  const report = records(qa[id]);
+  return records(report.summary ?? report);
+}
+
+function accuracy(id) {
+  const s = summaryFor(id);
+  const llm = s.llm ?? s.judge;
+  const llmRate = llm?.accuracy ?? llm?.pass_rate ?? s.llm_accuracy;
+  if (Number.isFinite(llmRate)) return [llmRate, llm?.correct ?? llm?.passed, llm?.graded ?? llm?.n ?? s.n, "LLM 채점"];
+  return [s.rule?.pass_rate ?? s.accuracy ?? s.pass_rate, s.rule?.passed ?? s.correct ?? s.passed,
+    s.n ?? s.total, s.rule || s.scoring === "rule" ? "규칙 채점" : null];
+}
+
+function accuracyCell(id) {
+  const [value, passed, total, method] = accuracy(id);
+  const detail = [Number.isFinite(passed) && Number.isFinite(total) ? count(passed) + " / " + count(total) : null, method].filter(Boolean).join(" · ");
+  return overviewValue(id, value, rate, 1, detail);
+}
+
+function latency(id) {
+  const s = summaryFor(id);
+  return records(s.latency ?? s);
+}
+
+function latencyValue(id, key) {
+  const result = latency(id);
+  if (result.n === 0) return null;
+  return result[key];
+}
+
+function tableSize(src, name) {
+  if (!Array.isArray(src)) return records(src)[name];
+  return src.find(row => row.name === name)?.rows;
+}
+
+function overviewValue(id, value, formatter, max, detail) {
+  if (!Number.isFinite(value)) return null;
+  const fill = setTone(el("i", "bar-fill"), id);
+  fill.style.width = Math.max(0, Math.min(1, value / Math.max(max, Number.EPSILON))) * 100 + "%";
+  const track = el("span", "bar-track metric-track", fill);
+  track.setAttribute("aria-hidden", "true");
+  return el("div", "", el("div", "metric-line", el("strong", "", formatter(value)), track),
+    detail && el("small", "meta", detail));
+}
+
+function summary() {
+  const output = document.getElementById("summary-body");
+  document.getElementById("system-legend").append(...systems.map(systemLabel));
+  if (![ont, rdb, qa].some(source => systems.some(id => has(source[id])))) return output.append(blank());
+  const classes = id => ont[id]?.metrics?.class_count ?? tableSize(rdb[id]?.tables, "onto_class");
+  const claims = id => ont[id]?.metrics?.claim_count ?? tableSize(rdb[id]?.tables, "claim");
+  const ranked = (get, format) => {
+    const max = Math.max(0, ...systems.map(id => get(id) ?? 0));
+    return id => overviewValue(id, get(id), format, max);
+  };
+  output.append(matrix([
+    ["정답률", accuracyCell],
+    ["응답 p50", ranked(id => latencyValue(id, "p50_ms"), time)],
+    ["응답 p95", ranked(id => latencyValue(id, "p95_ms"), time)],
+    ["3초 이내", id => {
+      const ls = latency(id);
+      const total = summaryFor(id).n ?? ls.n;
+      return overviewValue(id, latencyValue(id, "within_3s_rate"), rate, 1,
+        Number.isFinite(ls.within_3s) && Number.isFinite(total) ? count(ls.within_3s) + " / " + count(total) : null);
+    }],
+    ["클래스", ranked(classes, count)],
+    ["클레임", ranked(claims, count)],
+  ], "summary"));
+  const scopes = systems.flatMap(id => {
+    const path = ont[id]?.db_path ?? rdb[id]?.db;
+    if (typeof path !== "string") return [];
+    const dir = path.split("/").at(-2);
+    const label = dir === "v1_full" || dir === "v2_full" ? "전체 빌드"
+      : dir === "v1" || dir === "v2" ? "시험 빌드" : null;
+    return label ? [systemName(id) + " " + label] : [];
+  });
+  if (data.ontology.report_note) output.prepend(el("p", "report-notice", data.ontology.report_note));
+  if (scopes.length) output.append(el("p", "note", "온톨로지·RDB 범위 · " + scopes.join(" / ")));
+}
+
+const originNames = {seed:"시드", upper:"상위", induced:"유도"};
+function roots(report) {
+  if (Array.isArray(report.class_tree)) return report.class_tree;
+  const nodes = list(report.classes).map(node => ({...node, children: []}));
+  const ids = by(nodes, "class_id");
+  return nodes.filter(node => {
+    const parent = ids.get(node.parent_id);
+    if (!parent || node === parent) return true;
+    parent.children.push(node);
+    return false;
+  });
+}
+
+function ontologyTree(report) {
+  const rows = roots(report);
+  if (!rows.length) return blank();
+  function row(node, depth, seen) {
+    if (typeof node !== "object" || seen.has(node.class_id)) return null;
+    const name = node.label_ko ?? node.class_id;
+    const line = el("span", "tree-line", el("span", "", name,
+      node.origin && tag(originNames[node.origin] ?? node.origin, "origin")),
+    el("span", "count", count(node.entity_count) + " · " + count(node.claim_count)));
+    line.title = [node.class_id, node.rigidity, node.definition].filter(Boolean).join(" · ");
+    const child = list(node.children);
+    if (!child.length) return el("li", "", line);
+    const visited = new Set(seen).add(node.class_id);
+    const branch = el("details", "", el("summary", "", line), el("ul", "", child.map(item => row(item, depth + 1, visited))));
+    branch.open = depth < 2;
+    return el("li", "", branch);
+  }
+  return el("div", "tree-scroll", el("ul", "tree", rows.map(node => row(node, 0, new Set()))));
+}
+
+function ontology() {
+  const output = document.getElementById("ontology-body");
+  if (!systems.some(id => has(ont[id]))) return output.append(blank());
+  output.append(scroll(grid(id => {
+    const report = records(ont[id]);
+    const props = list(report.properties);
+    const approval = {AUTO:"자동 채택", APPROVED:"사람 승인", MANUAL:"사람 승인"}[report.approval];
+    return setTone(el("article", "sheet system-panel", el("h3", "", systemLabel(id), approval && tag(approval, report.approval === "AUTO" ? "warn" : "good")),
+      report.domain_hint && el("p", "meta", report.domain_hint),
+      has(report) && el("p", "meta", "클래스별 엔티티 · 클레임"),
+      ontologyTree(report),
+      props.length > 0 && fold("속성 " + count(props.length) + "개", table(["속성", "도메인 → 범위", "사용"], props.map(prop =>
+        [prop.label_ko ?? prop.prop_id, el("code", "", [prop.domain, prop.range].join(" → ")), count(prop.usage_count)])))), id);
+  })));
+
+  const alignment = records(data.ontology.alignment);
+  const matches = list(alignment.by_source_class);
+  if (matches.length) {
+    const rows = matches.flatMap(item => list(item.top_targets).map((target, i) => [
+      i === 0 ? el("div", "", item.source_label_ko ?? item.source_class, el("div", "meta", item.source_class)) : "",
+      el("div", "", target.target_label_ko ?? target.target_class, el("div", "meta", target.target_class)),
+      target.target_upper ?? "—", count(target.pair_count), bar(target.ratio, alignment.target_system, 1, rate(target.ratio)),
+    ]));
+    output.append(block("원문 구간으로 본 클래스 대응",
+      table([systemName(alignment.source_system), systemName(alignment.target_system), "상위 클래스", "겹치는 쌍", "대응 비율"], rows, {style:"mapping"}),
+      "같은 청크에서 원문 인용이 겹친 클레임 쌍을 기준으로 클래스별 상위 대응을 표시합니다."));
+  } else {
+    output.append(block("원문 구간으로 본 클래스 대응", blank()));
+  }
+
+  const analysis = records(data.ontology.analysis);
+  if (analysis.summary || list(analysis.findings).length) {
+    output.append(block("온톨로지 비교 소견", el("div", "sheet",
+      el("p", "", analysis.summary), analysis.model && el("p", "meta", analysis.model),
+      list(analysis.findings).map(finding => fold(finding.topic ?? finding.id,
+        el("div", "inspection-list",
+          finding.advantage && el("p", "", el("strong", "", "장점 "), finding.advantage),
+          finding.weakness && el("p", "", el("strong", "", "약점 "), finding.weakness),
+          finding.evidence_example && el("p", "", el("strong", "", "근거 "), finding.evidence_example)))))));
+  }
+}
+
+function coverage() {
+  const output = document.getElementById("coverage-body");
+  if (!systems.some(id => has(ont[id]))) return output.append(blank());
+  output.append(matrix([
+    ["최대 깊이", "max_depth", count],
+    ["평균 분기수", "avg_branching_factor", count],
+    ["인스턴스 없는 클래스", "empty_class_ratio", rate],
+    ["미사용 속성", "unused_property_ratio", rate],
+    ["OntoClean 위반", "ontoclean_violations", count],
+  ].map(([label, path, formatter]) => [label, id => scalar(ont[id]?.metrics?.[path], formatter)]), "structural"));
+  const input = records(data.ontology.coverage);
+  const pairs = Object.entries(records(input.overall));
+  if (!pairs.length) return output.append(block("원문 구간 커버리지", blank()));
+  const direction = (key, pair) => {
+    const [source, target] = key.split("->");
+    return [pair.source_system ?? source, pair.target_system ?? target];
+  };
+  const pairName = (key, row) => direction(key, row).map(systemName).join(" → ");
+  const coverageRatio = (id, value, n, total) => Number.isFinite(value)
+    ? el("div", "", bar(value, id, 1, rate(value)), Number.isFinite(total) && el("small", "meta", count(n) + " / " + count(total)))
+    : dash();
+  output.append(block("원문 구간 커버리지",
+    table(["방향", "클레임", "인용 구간", "공유 청크의 클레임"], pairs.map(([key, row]) => {
+      const [source] = direction(key, row);
+      return [pairName(key, row),
+        coverageRatio(source, row.claim_ratio, row.covered_claims, row.total_claims),
+        coverageRatio(source, row.span_ratio, row.covered_spans, row.total_spans),
+        coverageRatio(source, row.common_chunk_claim_ratio, row.common_chunk_covered_claims, row.common_chunk_total_claims)];
+    }), {rowHeaders:true}),
+    Number.isFinite(input.chunk_overlap?.shared_chunks) ? "공유 청크 " + count(input.chunk_overlap.shared_chunks) + "개" : null));
+  const docs = list(input.by_document);
+  if (docs.length) output.append(fold("문서별 커버리지", table(["문서", ...pairs.map(([key, row]) => pairName(key, row))],
+    docs.map(doc => [doc.doc_id + " · " + (doc.title ?? ""), ...pairs.map(([key, row]) => {
+      const item = doc.pairs?.[key];
+      return coverageRatio(direction(key, row)[0], item?.claim_ratio, item?.covered_claims, item?.total_claims);
+    })]), {rowHeaders:true})));
+}
+
+function distribution(title, source, labels = {}) {
+  const keys = union(systems.map(id => Object.keys(records(source(id)))));
+  if (!keys.length) return block(title, blank());
+  return block(title, matrix(keys.map(key => {
+    const max = Math.max(1, ...systems.map(id => source(id)?.[key] ?? 0));
+    return [labels[key] ?? key, id => bar(source(id)?.[key], id, max)];
+  })));
+}
+
+function cite(ref) {
+  const locator = [ref.doc_id, ref.doc_title, ref.page != null ? ref.page + "쪽" : null].filter(Boolean).join(" · ");
+  return el("blockquote", "quote", locator && el("cite", "", locator), ref.quote);
+}
+
+function storage() {
+  const output = document.getElementById("rdb-body");
+  if (!systems.some(id => has(rdb[id]))) return output.append(blank());
+  const measures = [
+    ["테이블", "tables", value => Array.isArray(value) ? value.length : undefined, count],
+    ["시맨틱 뷰", "views", value => Array.isArray(value) ? value.length : undefined, count],
+    ["검증된 출처", "provenance.verified_rate", null, rate],
+    ["클레임 없는 엔티티", "entities.zero_claim_rate", null, rate],
+    ["중복 의심 엔티티 그룹", "duplicate_suspects.count", null, count],
+    ["열린 충돌 큐", "conflicts.open", null, count],
+    ["기각 클레임", "rejections.total", null, count],
+    ["기각률", "rejections.reject_rate", null, rate],
+    ["미해결 별칭", "unresolved_aliases", null, count],
+  ];
+  output.append(matrix(measures.map(([label, path, transform, format]) => [label, id => {
+    const value = readPath(rdb[id], path);
+    return scalar(transform ? transform(value) : value, format);
+  }])));
+  output.append(distribution("클레임 상태", id => rdb[id]?.claim_status, {ACTIVE:"활성", CONFLICT:"충돌", SUPERSEDED:"대체됨"}),
+    distribution("6분류 라우팅", id => rdb[id]?.routes, {NEW:"신규", IDEMPOTENT_REPLAY:"동일 문서 재처리", CORROBORATION:"교차 확인",
+      SPECIFICITY_OVERRIDE:"세부 범위 우선", SUPERSEDE:"개정", CONFLICT:"충돌"}),
+    distribution("기각 사유", id => rdb[id]?.rejections?.by_reason),
+    distribution("엔티티당 클레임 수", id => Object.fromEntries(list(rdb[id]?.entities?.histogram).map(row => [row.bucket, row.n]))));
+
+  const docRows = new Map(systems.map(id => [id, by(rdb[id]?.claims_per_doc, "doc_id")]));
+  const docIds = union(systems.map(id => [...docRows.get(id).keys()])).sort();
+  if (docIds.length) output.append(block("문서별 클레임",
+    table(["문서", ...systems.map(systemLabel)], docIds.map(docId => {
+      const title = systems.map(id => docRows.get(id).get(docId)?.title).find(Boolean);
+      const max = Math.max(1, ...systems.map(id => docRows.get(id).get(docId)?.claims ?? 0));
+      return [[docId, title].filter(Boolean).join(" · "), ...systems.map(id => bar(docRows.get(id).get(docId)?.claims, id, max))];
+    }), {comparison:true, rowHeaders:true})));
+
+  for (const [key, title] of [["tables", "테이블별 행 수"], ["views", "시맨틱 뷰별 행 수"]]) {
+    const rows = new Map(systems.map(id => [id, by(rdb[id]?.[key], "name")]));
+    const names = union(systems.map(id => [...rows.get(id).keys()])).sort();
+    if (names.length) output.append(fold(title, table(["이름", ...systems.map(systemLabel)], names.map(name =>
+      [el("code", "", name), ...systems.map(id => Number.isFinite(rows.get(id).get(name)?.rows) ? count(rows.get(id).get(name).rows) : dash())]),
+    {comparison:true, rowHeaders:true})));
+  }
+
+  output.append(block("중복 의심 및 충돌 예시", scroll(grid(id => {
+    const report = rdb[id];
+    const duplicates = list(report?.duplicate_suspects?.examples);
+    const conflicts = list(report?.conflicts?.examples);
+    return setTone(el("article", "sheet system-panel", el("h3", "", systemLabel(id)),
+      !has(report) && blank(), duplicates.length > 0 && fold("중복 의심 그룹 " + count(duplicates.length) + "개",
+        el("div", "inspection-list", duplicates.map(group => el("p", "", el("strong", "", group.norm_label),
+          el("span", "meta", " · " + list(group.entities).map(entity => entity.entity_id).join(", ")))))),
+      conflicts.length > 0 && fold("충돌 사례 " + count(conflicts.length) + "개", conflicts.map(item =>
+        fold([item.subject, item.property, item.scope].filter(Boolean).join(" · ") || "충돌 #" + item.conflict_id,
+          item.reason && el("p", "meta", item.reason), [["기존", item.existing], ["유입", item.incoming]].map(([label, side]) => side &&
+            el("div", "cluster", el("strong", "", label + " · ", side.value), cite(side)))))),
+      has(report) && !duplicates.length && !conflicts.length && el("p", "meta", "제공된 예시가 없습니다.")), id);
+  }))));
+}
+
+const qaItems = new Map(systems.map(id => [id, by(qa[id]?.items ?? summaryFor(id).items, "id")]));
+
+function timingHistogram() {
+  const labels = ["≤1초", "1–2초", "2–3초", "3–5초", "5–10초", ">10초"];
+  const boundaries = [1000, 2000, 3000, 5000, 10000, Infinity];
+  const observations = systems.map(id => {
+    const bins = Array(labels.length).fill(0);
+    let n = 0;
+    for (const result of qaItems.get(id).values()) {
+      if (!Number.isFinite(result.latency_ms) || result.latency_ms < 0) continue;
+      bins[boundaries.findIndex(value => result.latency_ms <= value)]++;
+      n++;
+    }
+    return {id, bins, n};
+  }).filter(row => row.n);
+  if (!observations.length) return blank();
+  const max = Math.max(1, ...observations.flatMap(row => row.bins));
+  const chart = el("div", "hist-grid", labels.map((label, i) =>
+    el("div", "bin", el("div", "bins-bars", observations.map(({id, bins}) => {
+      const fill = el("i");
+      fill.style.height = bins[i] ? Math.max(3, bins[i] / max * 117) + "px" : "0";
+      const bar = setTone(el("div", "hist-bar", el("span", "", count(bins[i])), fill), id);
+      bar.setAttribute("aria-label", systemName(id) + " " + label + " " + count(bins[i]) + "문항");
+      bar.title = bar.getAttribute("aria-label");
+      return bar;
+    })), el("span", "bin-label", label))));
+  return el("div", "chart", scroll(chart), el("div", "system-n", observations.map(({id, n}) =>
+    el("span", "", systemLabel(id), " · " + count(n) + "문항"))));
+}
+
+function quantitative() {
+  const output = document.getElementById("quant-body");
+  if (!systems.some(id => has(qa[id]))) return output.append(blank());
+  output.append(matrix([
+    ["평가 문항", id => scalar(summaryFor(id).n)],
+    ["LLM 채점 정답률", id => scalar(summaryFor(id).llm?.pass_rate, rate)],
+    ["규칙 채점 통과율", id => scalar(summaryFor(id).rule?.pass_rate ?? summaryFor(id).pass_rate, rate)],
+    ["인용 정확도", id => scalar(summaryFor(id).rule?.citation_accuracy ?? summaryFor(id).citation_accuracy, rate)],
+    ["문항당 평균 LLM 호출", id => scalar(summaryFor(id).llm_calls?.mean)],
+    ["지연 측정 조건", id => qa[id]?.latency_mode === "cold" ? "응답 캐시 비움" : qa[id]?.latency_mode],
+  ]));
+  output.append(block("응답 시간 분포", timingHistogram(), "막대는 시간이 기록된 문항 수입니다. 점선은 3초 이내와 3초 초과를 구분합니다."));
+  const types = union(systems.map(id => Object.entries(records(summaryFor(id).by_type)).filter(([, row]) => row.n > 0).map(([key]) => key)));
+  if (types.length) output.append(block("유형별 정확도", table(["문항 유형", ...systems.map(systemLabel)], types.map(type =>
+    [typeName(type), ...systems.map(id => {
+      const row = summaryFor(id).by_type?.[type];
+      if (!row?.n) return dash();
+      const measured = Number.isFinite(row.llm_accuracy);
+      const value = measured ? row.llm_accuracy : row.rule_pass_rate ?? row.pass_rate;
+      if (!Number.isFinite(value)) return dash();
+      const numerator = measured ? row.llm_correct : row.rule_passed ?? row.passed;
+      const caption = [Number.isFinite(numerator) ? count(numerator) + " / " + count(row.n) : null,
+        measured ? "LLM 채점" : "규칙 채점"].filter(Boolean).join(" · ");
+      return el("div", "", bar(value, id, 1, rate(value)), el("small", "meta", caption));
+    })]), {comparison:true, rowHeaders:true})));
+  else output.append(block("유형별 정확도", blank()));
+}
+
+function citations(item) {
+  const content = list(item.citations);
+  if (content.length) return content.map(cite);
+  const matched = list(item.citation_matched);
+  if (matched.length) return el("p", "meta", "일치한 출처 · " + matched.map(pair => pair.join(" · ")).join(", "));
+  return el("p", "meta", "기록된 인용 없음");
+}
+
+function answerCard(id, result, scores) {
+  return setTone(el("article", "case-answer", el("header", "", systemLabel(id)),
+    result ? el("div", "",
+      el("p", "", result.answer ?? result.error ?? "답변 미기록"),
+      citations(result),
+      scores && el("p", "meta", "루브릭 합계 " + count(Object.values(scores).reduce((sum, value) => sum + value, 0)) + "점"))
+      : blank()), id);
+}
+
+function qualitative() {
+  const output = document.getElementById("qual-body");
+  if (!systems.some(id => has(qual[id]))) return output.append(blank());
+  const input = data.qualitative;
+  const rubric = list(input.rubric);
+  const wins = input.head_to_head?.wins;
+  if (rubric.length) output.append(block("루브릭 평균",
+    matrix(rubric.map(item => [item.label ?? item.key, id => {
+      const value = qual[id]?.mean?.[item.key];
+      return bar(value, id, item.max ?? 5, count(value) + " / " + count(item.max ?? 5));
+    }])), "모든 항목은 5점이 가장 좋습니다. 근거 없는 내용 항목은 그런 문장이 없을수록 점수가 높습니다."));
+
+  if (has(wins)) output.append(block("승·무·패",
+    matrix([
+      ["승", id => scalar(wins[id])],
+      ["무", id => scalar(wins[id] == null ? null : input.head_to_head?.draws)],
+      ["패", id => scalar(wins[id] == null || Object.keys(wins).length !== 2 ? null :
+        Object.entries(wins).find(([other]) => other !== id)?.[1])],
+    ]), input.judge_model && "채점 모델 · " + input.judge_model));
+
+  const evalItems = by(input.items, "id");
+  const cases = Object.entries(records(input.examples)).flatMap(([category, items]) =>
+    list(items).map(item => ({...evalItems.get(item.id), ...item, winningSystem: item.winner ?? category.replace(/_better$/, "")})));
+  if (!cases.length) return output.append(block("대표 문항", blank()));
+  output.append(block("대표 문항", el("div", "stack", cases.map(item =>
+    el("article", "case", el("header", "case-head", el("h3", "", item.question),
+      el("div", "meta", item.id, item.winningSystem && [" · ", systemName(item.winningSystem), " 우세"])),
+      item.reason && el("p", "verdict", item.reason),
+      scroll(grid(id => answerCard(id, item.answers?.[id] ?? qaItems.get(id).get(item.id), item.scores?.[id]))))))));
+}
+
+function control(label, choices) {
+  const node = el("select");
+  for (const [value, title] of choices) {
+    const option = el("option", "", title);
+    option.value = value;
+    node.append(option);
+  }
+  return {node, field: el("label", "", label, node)};
+}
+
+function button(label, onClick) {
+  const node = el("button", "button", label);
+  node.type = "button";
+  node.addEventListener("click", onClick);
+  return node;
+}
+
+function answerCell(item) {
+  if (!item) return dash();
+  const status = item.error ? "ERROR" : item.status;
+  return el("div", "",
+    el("div", "answer-meta",
+      status && tag(statusNames[status] ?? status, statusTone(status)),
+      typeof item.llm_correct === "boolean" && tag(item.llm_correct ? "LLM 정답" : "LLM 오답", item.llm_correct ? "good" : "bad"),
+      Number.isFinite(item.latency_ms) && el("strong", "", time(item.latency_ms)),
+      item.tier && el("span", "meta", item.tier)),
+    fold("답변 및 인용", el("p", "answer-preview", item.answer ?? item.error ?? "답변 미기록"), citations(item),
+      item.llm_reason && el("p", "meta", "채점 · " + item.llm_reason)));
+}
+
+function questions() {
+  const output = document.getElementById("questions-body");
+  const ids = union(systems.map(id => [...qaItems.get(id).keys()])).filter(Boolean).sort((a, b) => a.localeCompare(b, "ko", {numeric:true}));
+  if (!ids.length) return output.append(blank());
+  const items = ids.map(id => {
+    const responses = systems.map(name => qaItems.get(name).get(id));
+    const primary = responses.find(Boolean);
+    return {id, type:primary.type, question:primary.question, responses,
+      search:normalized([id, primary.question, ...responses.map(item => item?.answer)].join(" "))};
+  });
+  const search = el("input");
+  search.type = "search";
+  search.placeholder = "문항 ID, 질문, 답변";
+  const types = union([items.map(item => item.type).filter(Boolean)]);
+  const statuses = union(items.map(item => item.responses.flatMap(row => row?.error ? ["ERROR"] : row?.status ? [row.status] : [])));
+  const category = control("문항 유형", [["", "전체"], ...types.map(type => [type, typeName(type)])]);
+  const status = control("응답 상태", [["", "전체"], ...statuses.map(value => [value, statusNames[value] ?? value])]);
+  const system = control("상태 필터 대상", [["", "모든 시스템"], ...systems.map(id => [id, systemName(id)])]);
+  const match = el("p", "meta");
+  match.setAttribute("aria-live", "polite");
+  const result = el("div");
+  output.append(el("div", "toolbar", el("label", "", "문항 검색", search), category.field, status.field, system.field, match), result);
+  let page = 0;
+  const pageSize = 12;
+  function draw() {
+    const query = normalized(search.value).trim();
+    const selected = systems.indexOf(system.node.value);
+    const found = items.filter(item => (!category.node.value || item.type === category.node.value) && item.search.includes(query)
+      && (!status.node.value || (selected < 0 ? item.responses : [item.responses[selected]])
+        .some(row => (row?.error ? "ERROR" : row?.status) === status.node.value)));
+    match.textContent = count(found.length) + " / " + count(items.length) + "문항";
+    if (!found.length) return result.replaceChildren(el("p", "empty", "검색 조건에 맞는 문항이 없습니다."));
+    const first = page * pageSize;
+    const tableRows = found.slice(first, first + pageSize).map(row => [
+      el("div", "", el("small", "meta", row.id + " · " + typeName(row.type)), el("span", "question-title", row.question)),
+      ...row.responses.map(answerCell),
+    ]);
+    result.replaceChildren(table(["문항", ...systems.map(systemLabel)], tableRows, {comparison:true, rowHeaders:true, style:"question-table"}));
+    const pages = Math.ceil(found.length / pageSize);
+    if (pages > 1) {
+      function move(delta) {
+        page += delta;
+        draw();
+        result.querySelector(delta < 0 ? ".pager button:first-child:not(:disabled)" : ".pager button:last-child:not(:disabled)")?.focus();
+      }
+      const previous = button("이전", () => move(-1));
+      const next = button("다음", () => move(1));
+      previous.disabled = page === 0;
+      next.disabled = page + 1 === pages;
+      result.append(el("div", "pager", previous, count(page + 1) + " / " + count(pages), next));
+    }
+  }
+  function filter() { page = 0; draw(); }
+  search.addEventListener("input", filter);
+  for (const entry of [category, status, system]) entry.node.addEventListener("change", filter);
+  draw();
+}
+
+summary();
+ontology();
+coverage();
+storage();
+quantitative();
+qualitative();
+questions();
+</script>
+</body>
+</html>
