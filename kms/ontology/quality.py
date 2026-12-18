@@ -138,6 +138,14 @@ def _provenance(conn) -> dict:
 
 
 def quality_report(conn: sqlite3.Connection) -> dict:
+    rf, conn.row_factory = conn.row_factory, None  # helpers expect plain tuples
+    try:
+        return _quality_report(conn)
+    finally:
+        conn.row_factory = rf
+
+
+def _quality_report(conn: sqlite3.Connection) -> dict:
     prov = _provenance(conn)
     prov["coverage_statements"] = {"total": prov["coverage_statements"][0] or 0, "approved": prov["coverage_statements"][1] or 0}
     return {"ontoqa": _ontoqa(conn), "pitfalls": _pitfalls(conn), "shacl": _shacl(conn), "provenance": prov}

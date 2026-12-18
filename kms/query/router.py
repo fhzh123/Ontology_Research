@@ -206,11 +206,19 @@ def answer(conn: sqlite3.Connection, question: str, log: bool = True) -> Answer:
                                         citations=cits, trace=trace | {"facts": [ev for _, ev in evidence]}), log)
         if j is None and get_llm().offline:
             # deterministic offline answer: list matching facts (filter by question terms)
-            rel = [f for f in facts if any(t in _fact_line(f) for t in terms)] or facts[:8]
-            body = "\n".join(f"- {_fact_line(f)}" for f in rel[:10])
-            cits = [c for f in rel[:10] for c in _fact_citations(f, titles)]
-            return _finish(conn, Answer(question=question, answer=f"[offline·온톨로지 사실]\n{body}", status="PARTIAL",
-                                        tier="T1-facts", citations=cits, trace=trace), log)
+            # rank by question terms found outside the subject label (i.e. in property/value/scope)
+            ent_words = {w for e in ents for w in _terms(e.get("label", ""))}
+            qterms = [t for t in terms if t not in ent_words and not any(t in w or w in t for w in ent_words)]
+            def _score(f):
+                line = _fact_line(f).split("—", 1)[-1]
+                return sum(1 for t in qterms if t in line or t[:2] in line)
+            ranked = sorted(((sc, f) for f in facts if (sc := _score(f)) > 0), key=lambda x: -x[0])
+            rel = [f for _, f in ranked][:8]
+            if rel:
+                body = "\n".join(f"- {_fact_line(f)}" for f in rel)
+                cits = [c for f in rel for c in _fact_citations(f, titles)]
+                return _finish(conn, Answer(question=question, answer=f"[offline·온톨로지 사실]\n{body}", status="PARTIAL",
+                                            tier="T1-facts", citations=cits, trace=trace), log)
 
     # T2 — Text-to-SQL over semantic views
     trace["tiers_tried"].append("T2")

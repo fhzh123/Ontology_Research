@@ -13,24 +13,29 @@
 ## 분배 (2026-12-18)
 | 엔지니어 | 터미널 | 에이전트 | 과제 파일 | 상태 |
 |---|---|---|---|---|
-| Engineer_1 | t4y | claude | TASKS/E1_extract.md (TBox, 추출, 정규화, TTL/SHACL, 품질) | 배정 |
+| Engineer_1 | t4y | claude | TASKS/E1_extract.md (TBox, 추출, 정규화, TTL/SHACL, 품질) | ✅ 머지됨 |
 | Engineer_2 | t4z | claude | TASKS/E4_store.md + E2_followup.md | ✅ 머지됨 |
 | Engineer_3 | t51 | codex | TASKS/E3_ingest.md (PDF→청크, OCR) | ✅ 머지됨 (1243청크, OCR필요 35쪽) |
-| Engineer_4 | t52 | codex | TASKS/E2_viz.md (HTML 시각화; 5h 한도 13%라 1:51PM 리셋 후 본격) | 배정 |
-| Engineer_5 | t55 | grok | TASKS/E5_eval.md (골든 CQ, 평가) | 배정 |
+| Engineer_4 | t52 | codex | TASKS/E2_viz.md (HTML 시각화; 5h 한도 13%라 1:51PM 리셋 후 본격) | ✅ 머지됨 |
+| Engineer_5 | t55 | grok | TASKS/E5_eval.md (골든 CQ, 평가) | ✅ 머지됨 |
 | Manager | t50 | claude | kms/query 라우터, kms/cli.py, 통합/머지, docs/ 아키텍처 보고서 HTML | 진행 |
 
 ## 체크리스트
 - [x] 계약(CONTRACT.md, schema.sql, models.py, llm.py, config.py) 커밋
 - [x] 엔지니어 배정 전송 (E2↔E4 스왑: E4 codex 5h 한도 부족)
 - [x] Manager: query router(kms/query/router.py) + cli(kms/cli.py) — offline 스모크 통과
-- [ ] 머지: E3 → E4 → E1 → E5 → E2
-- [ ] offline end-to-end 빌드 (`kms build`)
+- [x] 머지: 전원 머지 완료
+- [x] offline end-to-end 빌드 (1243청크, 2924후보, claim NEW 2001/CORROB 208/CONFLICT 114, eval 6/58 — 규칙 기반 한계)
 - [ ] API 키로 실제 빌드 + OCR
-- [ ] eval 실행
-- [ ] viz 생성 확인
-- [ ] 아키텍처 보고서 HTML (docs/architecture.html)
+- [x] eval 실행 (offline 기준선)
+- [x] viz 생성 (out/viz/index.html)
+- [x] 아키텍처 보고서 HTML (docs/architecture.html, `python docs/build_report.py`로 재생성)
 
 ## 로그
 - 계약 작성 및 커밋, 엔지니어 배정.
 - E2(store, README, router 테스트), E3(ingest) 머지. 전체 테스트 통과. docs/build_report.py + report_template.html 작성.
+- 전원 머지. offline 빌드/질의/평가 동작. quality.py row_factory 수정, router offline 랭킹 개선.
+## 다음 할 일 (재개 시)
+1. `.env`에 ANTHROPIC_API_KEY 또는 OPENAI_API_KEY → `python -m kms.cli build --reset` (OCR 35쪽 + LLM 추출; 캐시됨)
+2. `python -m kms.cli eval` → 실패 유형 보고 router 프롬프트/추출 개선
+3. `python docs/build_report.py` → 보고서 숫자 갱신
