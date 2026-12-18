@@ -220,8 +220,10 @@ def _collect_items(conn, question: str) -> tuple[list[dict], dict]:
     items: list[dict] = []
     try:
         from kms.v2.evidence import collect_evidence  # E2
-        pack = collect_evidence(conn, question, budget_chars=BUDGET_CHARS)
-        items.extend(pack.items if hasattr(pack, "items") else pack)
+        import dataclasses
+        pack = collect_evidence(conn, question, budget_chars=int(BUDGET_CHARS * 0.55))  # rest for chunks
+        items.extend(dataclasses.asdict(it) for it in pack.items)
+        src["facts_ms"] = round(pack.ms, 1)
         src["facts"] = "v2.evidence"
     except ImportError:
         _, facts = _tier1_evidence(conn, question)
@@ -293,6 +295,8 @@ def _verify(out: _V2Out, ev: list[dict], conn) -> tuple[list[dict], list[str]]:
         e = by_id.get(eid)
         if not e:
             bad.append(eid); continue
+        if not e.get("chunk_id"):      # aggregate view row: context only, not a citable span
+            continue
         row = conn.execute("SELECT text FROM chunk WHERE chunk_id=?", (e["chunk_id"],)).fetchone()
         q = (e.get("quote") or "").strip()
         if row and q and q[:80] in row[0]:
