@@ -1,0 +1,97 @@
+{
+  "kind": "qa",
+  "note": "스키마 샘플. 값은 가짜입니다. qa_v1.sample.json과 같은 모양이고 systems 키만 다릅니다.",
+  "latency_mode": "cold",
+  "sla_ms": 3000,
+  "judge_model": "claude-sonnet-5-5",
+  "systems": {
+    "v2": {
+      "db": "out/v2_full/kms.db",
+      "answer_cache": "out/compare/cache/v2",
+      "n": 1,
+      "limit": null,
+      "latency": {
+        "n": 1,
+        "p50_ms": 900.0,
+        "p95_ms": 900.0,
+        "within_3s": 1,
+        "within_3s_rate": 1.0,
+        "sla_ms": 3000.0
+      },
+      "llm_calls": {"total": 1, "mean": 1.0, "missing": 0},
+      "rule": {
+        "passed": 1,
+        "pass_rate": 1.0,
+        "must_contain_rate": 1.0,
+        "citation_accuracy": 1.0,
+        "unknown_accuracy": null,
+        "positive_accuracy": 1.0
+      },
+      "llm": {
+        "used": true,
+        "model": "claude-sonnet-5-5",
+        "graded": 1,
+        "passed": 1,
+        "pass_rate": 1.0,
+        "agreed_with_rule": 1
+      },
+      "regression": {
+        "passed": false,
+        "frozen": 36,
+        "held": [],
+        "lost": [],
+        "ungraded": ["CQ01"],
+        "missing": ["CQ04"]
+      },
+      "by_type": {
+        "lookup": {
+          "n": 1,
+          "rule_passed": 1,
+          "rule_pass_rate": 1.0,
+          "llm_correct": 1,
+          "llm_accuracy": 1.0,
+          "p50_ms": 900.0,
+          "within_3s_rate": 1.0
+        },
+        "time": {"n": 0, "rule_passed": 0, "rule_pass_rate": 0.0, "llm_correct": 0, "llm_accuracy": null, "p50_ms": null, "within_3s_rate": null},
+        "numeric": {"n": 0, "rule_passed": 0, "rule_pass_rate": 0.0, "llm_correct": 0, "llm_accuracy": null, "p50_ms": null, "within_3s_rate": null},
+        "procedure": {"n": 0, "rule_passed": 0, "rule_pass_rate": 0.0, "llm_correct": 0, "llm_accuracy": null, "p50_ms": null, "within_3s_rate": null},
+        "negative": {"n": 0, "rule_passed": 0, "rule_pass_rate": 0.0, "llm_correct": 0, "llm_accuracy": null, "p50_ms": null, "within_3s_rate": null},
+        "compare": {"n": 0, "rule_passed": 0, "rule_pass_rate": 0.0, "llm_correct": 0, "llm_accuracy": null, "p50_ms": null, "within_3s_rate": null},
+        "conflict": {"n": 0, "rule_passed": 0, "rule_pass_rate": 0.0, "llm_correct": 0, "llm_accuracy": null, "p50_ms": null, "within_3s_rate": null},
+        "unknown": {"n": 0, "rule_passed": 0, "rule_pass_rate": 0.0, "llm_correct": 0, "llm_accuracy": null, "p50_ms": null, "within_3s_rate": null}
+      },
+      "items": [
+        {
+          "id": "CQ01",
+          "type": "lookup",
+          "difficulty": "easy",
+          "question": "국내 최초 대체거래소의 거래소명과 오픈일은 무엇인가?",
+          "answer": "넥스트레이드(NXT)이며 오픈일은 25.03.04이다.",
+          "status": "OK",
+          "tier": "v2",
+          "citations": [
+            {
+              "doc_id": "D01",
+              "doc_title": "샘플 문서",
+              "page": 1,
+              "chunk_id": "D01:p001:001",
+              "quote": "25.03.04 대체거래소(ATS) 오픈",
+              "claim_id": "C1"
+            }
+          ],
+          "latency_ms": 900.0,
+          "llm_calls": 1,
+          "within_3s": true,
+          "passed": true,
+          "content_ok": true,
+          "must_contain_rate": 1.0,
+          "citation_accuracy": 1.0,
+          "llm_correct": true,
+          "llm_reason": "기대 답과 일치한다.",
+          "error": null
+        }
+      ]
+    }
+  }
+}
