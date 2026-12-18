@@ -15,3 +15,9 @@
 - `pytest tests/extract` 11 passed (~10s; SHACL이 대부분).
 ## 남은 일
 - LLM 경로는 키 없이 미검증. description 클레임 비중이 큼(노이즈) → 키가 생기면 LLM 우선.
+
+## 후속: 거짓 CONFLICT 감소 (E1_fix_conflicts)
+- 원인: 같은 문서 내 다른 표 행/열/페이지가 동일 (subject,prop,scope) 슬롯으로 들어감; canonicalizer가 '장전'/'장후' 같은 1글자 치환을 병합.
+- 수정: `rules._disambiguate` — functional 속성(시각/요율/한도/결제일 등)은 같은 문서 안에서 다른 값이 오면 scope에 `#page.seq`를 붙여 슬롯 분리(교차 문서 불일치만 CONFLICT로 남김). canonical 유사도 병합은 삽입/삭제(부분문자열)만 허용.
+- 빌드 결과(offline): NEW 2007, IDEMPOTENT_REPLAY 826, SPECIFICITY_OVERRIDE 219, CORROBORATION 192, CONFLICT 114→17. 후보 클레임 수 2924 유지.
+- 남은 CONFLICT 표본: (1) 해외주식 오후장 종료 D05 16:00 vs D03 18:00, (2) 일본 오후장 시작 D05 13:55 vs D03 12:30(개정 전/후 시간표 혼재), (3) 미국 결제 T+2 vs 반대매매 문맥 T+1, (4) 해외주식 결제 T+1 vs T+3(시장 미특정 fallback '해외주식'), (5) 증거금 100% vs 스펙트럼증거금 50%(scope 미분리).
