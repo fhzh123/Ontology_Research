@@ -53,6 +53,9 @@ ul, ol { padding: 0; margin: 0; list-style: none; }
 main { min-width: 0; width: 100%; max-width: 1580px; padding: 33px clamp(16px, 3.1vw, 56px) 48px; margin: 0 auto; }
 main:focus { outline: none; }
 .page-header { margin-bottom: 24px; }
+.page-heading { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 13px; }
+.version-badge { padding: 3px 7px; color: var(--muted); border: 1px solid var(--line); border-radius: 5px; background: var(--surface); font: 700 11px/1.2 var(--mono); text-transform: uppercase; }
+.version-badge[data-version="v2"] { color: var(--accent); border-color: #d0c3f3; background: var(--accent-bg); }
 .page-header p { margin-top: 8px; color: var(--muted); }
 #content, .stack { display: grid; min-width: 0; gap: 16px; align-content: start; }
 .panel { min-width: 0; padding: 18px 19px; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; }
@@ -113,6 +116,11 @@ input.input { width: min(255px, 100%); }
 
 .tree, .tree ul { display: grid; gap: 3px; }
 .tree ul { margin-top: 3px; }
+.tree-approval { margin-bottom: 7px; }
+.tree-v2 .tree-row { display: grid; grid-template-columns: minmax(0, 1fr) max-content max-content; }
+.tree-v2 .tree-row .link { justify-self: start; }
+.tree-v2 .tree-row .numeric { min-width: 2ch; text-align: right; }
+.tree-v2 + .empty { margin-top: 8px; }
 .tree-row { display: flex; align-items: center; justify-content: space-between; gap: 6px; border-bottom: 1px solid #edf0f7; padding: 4px 0 4px min(calc(var(--depth) * 13px), 45%); }
 .tree-row > span, .catalog .numeric { font-size: 11px; }
 a[aria-current="true"]:not(.network-node) { background: var(--accent-bg); border-radius: 5px; }

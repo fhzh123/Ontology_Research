@@ -1,6 +1,7 @@
 "use strict";
 
 const snapshot = JSON.parse(document.getElementById("snapshot").textContent);
+const isV2 = document.getElementById("version-badge").dataset.version === "v2";
 const tableByName = new Map(Object.entries(snapshot.tables));
 const rows = name => tableByName.get(name)?.rows ?? [];
 const classes = rows("onto_class");
@@ -339,27 +340,40 @@ function overview() {
 }
 
 function classTree(selected) {
-  const byParent = group(classes, row => classById.has(row.parent_id) ? row.parent_id : null);
+  const ordered = isV2
+    ? classes.filter(cls => cls.origin === "seed").concat(classes.filter(cls => cls.origin !== "seed"))
+    : classes;
+  const byParent = group(ordered, row => classById.has(row.parent_id) ? row.parent_id : null);
   const visited = new Set();
   function branch(cls, depth) {
     visited.add(cls.class_id);
     const item = link(cls.label_ko, "ontology", cls.class_id);
     if (cls.class_id === selected) item.setAttribute("aria-current", "true");
     const row = el("div", "tree-row", item, el("span", "muted numeric", number((entitiesByClass.get(cls.class_id) ?? []).length)));
+    if (isV2) row.insertBefore(classLayer(cls), row.lastElementChild);
     row.style.setProperty("--depth", Math.min(depth, 12));
     const nested = (byParent.get(cls.class_id) ?? []).filter(child => !visited.has(child.class_id));
     return el("li", "", row, nested.length ? el("ul", "", nested.map(child => branch(child, depth + 1))) : null);
   }
   const parts = (byParent.get(null) ?? []).map(root => branch(root, 0));
   for (const cls of classes) if (!visited.has(cls.class_id)) parts.push(branch(cls, 0));
-  return el("ul", "tree", parts);
+  return el("ul", isV2 ? "tree tree-v2" : "tree", parts);
+}
+
+function classLayer(cls) {
+  return cls.origin === "seed" ? pill("상위", "accent")
+    : cls.origin === "induced" ? pill("도메인", "good") : pill("구분 미기록");
 }
 
 function ontology(classId) {
   const current = classById.get(classId) ?? classes.find(cls => !cls.parent_id) ?? classes[0];
+  const approval = isV2 ? stageStats("2.tbox")?.approval : null;
+  const approvalBadge = approval === "AUTO" ? pill("자동 채택", "warn")
+    : approval === "APPROVED" || approval === "MANUAL" ? pill("사람 승인", "good") : null;
   const inspector = current ? panel(current.label_ko,
     el("p", "metadata", current.class_id + " · " + current.origin),
-    el("div", "inline", pill(current.rigidity, "accent"), current.parent_id && link(labelClass(current.parent_id), "ontology", current.parent_id)),
+    el("div", "inline", isV2 && classLayer(current), pill(current.rigidity, "accent"),
+      current.parent_id && link(labelClass(current.parent_id), "ontology", current.parent_id)),
     el("p", "", current.definition ?? "클래스 정의가 기록되지 않았습니다."),
     el("h3", "", "인스턴스 " + number((entitiesByClass.get(current.class_id) ?? []).length)))
     : panel("클래스 상세", empty("클래스를 적재하면 정의와 인스턴스가 표시됩니다."));
@@ -384,7 +398,11 @@ function ontology(classId) {
   const scope = select("속성 범위", [["all", "전체 클래스"], ["selected", "선택 클래스"]], "all", value => draw(value === "selected"));
   scope.disabled = !current;
   draw(false);
-  content.append(el("div", "split", panel("클래스 계층", classes.length ? classTree(current?.class_id) : empty("적재된 클래스가 없습니다.")), inspector),
+  const tree = panel(isV2 ? "상위 온톨로지 → 도메인 클래스" : "클래스 계층",
+    approvalBadge && el("div", "inline tree-approval", approvalBadge),
+    classes.length ? classTree(current?.class_id) : empty("적재된 클래스가 없습니다."),
+    isV2 && classes.length > 0 && !classes.some(cls => cls.origin === "induced") && empty("적재된 도메인 클래스가 없습니다."));
+  content.append(el("div", "split", tree, inspector),
     panel("속성 그래프", el("div", "toolbar", scope, el("span", "muted", "도메인 → 속성 → 범위")), relations));
 }
 
