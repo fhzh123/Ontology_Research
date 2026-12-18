@@ -34,7 +34,7 @@ kms.extract.extractor.extract_chunk(chunk: Chunk, tbox: TBox) -> ExtractionResul
 kms.extract.canonical.canonicalize(results: list[ExtractionResult], conn) -> list[ExtractionResult]  # entity_id 채움, unresolved 기록
 kms.ontology.export.export_ttl(conn, out_dir: Path) -> list[Path]   # ontology.ttl, abox.ttl, shapes.ttl
 kms.ontology.quality.quality_report(conn) -> dict      # OntoQA/OOPS!류 지표 + pySHACL 결과
-# Engineer_4 (Engineer_2)
+# Engineer_2 (store)
 kms.store.db.connect(path: Path, reset: bool = False) -> sqlite3.Connection   # schema.sql 적용
 kms.store.db.save_tbox(conn, tbox: TBox) -> None
 kms.store.gatekeeper.ingest_claim(conn, cand: ClaimCandidate) -> GateDecision
