@@ -2,9 +2,9 @@ import re
 
 import pytest
 
-from kms.extract.canonical import canonicalize, surface_key
-from kms.extract.extractor import extract_chunk
-from kms.ontology.tbox import TBoxProposal, induce_tbox, merge_proposal, seed_tbox
+from kms.v1.canonical import canonicalize, surface_key
+from kms.v1.extractor import extract_chunk
+from kms.v1.tbox import TBoxProposal, induce_tbox, merge_proposal, seed_tbox
 from kms.models import OntoClass
 
 from .helpers import load_chunks, naive_gate, new_db

@@ -33,4 +33,4 @@ v1 라우터(`kms/query/router.py`)는 T1 판단 → (부족) T2 SQL 생성 → 
 3. 다른 엔지니어 제안과 충돌하거나 맞물릴 지점
 4. 최우선 추천 1개
 **코드는 수정하지 말 것**(측정용 임시 스크립트는 /tmp에). 작성 후 커밋하고 `hc send t50 "[Engineer_N] V2 제안 완료 — notes/V2_PROPOSAL_ENGINEER_N.md"`.
-DB: `/Users/selectstar/Github/.worktrees/Ontology_Research-Manager/out/kms.db` (읽기 전용으로 사용), API 키: 같은 폴더의 `.env`. 측정에 쓰는 API 호출은 질문 10개 이내로.
+DB: `/Users/selectstar/Github/.worktrees/Ontology_Engineering-Manager/out/kms.db` (읽기 전용으로 사용), API 키: 같은 폴더의 `.env`. 측정에 쓰는 API 호출은 질문 10개 이내로.
