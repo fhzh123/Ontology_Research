@@ -1,0 +1,35 @@
+# PROGRESS — Ontology/RDB KMS (Manager 기록, 재개용)
+
+> 크레딧이 끊기면: 이 파일 → CONTRACT.md → 각 엔지니어 worktree의 `notes/ENGINEER_N.md` 순서로 읽고 재개.
+> 엔지니어 상태: `hc ls --table` (Manager=t50, E1=t4y, E2=t4z, E3=t51, E4=t52, E5=t55)
+
+## 결정 사항
+- DB = SQLite(FTS5 trigram). Postgres 없음. EXCLUDE/bitemporal → gatekeeper 코드 + valid_from/to.
+- 보고서의 국가·수수료 스키마는 안 쓰고 패턴만: 거버넌스 헤더(claim)+타입별 시맨틱 뷰, PROV-O 스팬 출처, 6분류 라우팅, LCWA coverage, closure, 3-Tier 라우터, 골든 CQ 게이트.
+- LLM: provider 스위치(openai/anthropic/offline) + 디스크 캐시(공용 `/Users/selectstar/Github/Ontology_Research/.cache/llm`). 키 없으면 offline(규칙 기반).
+- 공용 venv: `/Users/selectstar/Github/Ontology_Research/.venv`
+- 스캔 PDF: D09(22쪽 전부), D10(3쪽), D07(5쪽) 등 → 키 생기면 vision OCR.
+
+## 분배 (2026-12-18)
+| 엔지니어 | 터미널 | 에이전트 | 과제 파일 | 상태 |
+|---|---|---|---|---|
+| Engineer_1 | t4y | claude | TASKS/E1_extract.md (TBox, 추출, 정규화, TTL/SHACL, 품질) | 배정 |
+| Engineer_2 | t4z | claude | TASKS/E2_viz.md (HTML 시각화) | 배정 |
+| Engineer_3 | t51 | codex | TASKS/E3_ingest.md (PDF→청크, OCR) | 배정 |
+| Engineer_4 | t52 | codex | TASKS/E4_store.md (DB, gatekeeper, 뷰, Tier-1) | 배정 |
+| Engineer_5 | t55 | grok | TASKS/E5_eval.md (골든 CQ, 평가) | 배정 |
+| Manager | t50 | claude | kms/query 라우터, kms/cli.py, 통합/머지, docs/ 아키텍처 보고서 HTML | 진행 |
+
+## 체크리스트
+- [x] 계약(CONTRACT.md, schema.sql, models.py, llm.py, config.py) 커밋
+- [ ] 엔지니어 배정 전송
+- [ ] Manager: query router + cli
+- [ ] 머지: E3 → E4 → E1 → E5 → E2
+- [ ] offline end-to-end 빌드 (`kms build`)
+- [ ] API 키로 실제 빌드 + OCR
+- [ ] eval 실행
+- [ ] viz 생성 확인
+- [ ] 아키텍처 보고서 HTML (docs/architecture.html)
+
+## 로그
+- 계약 작성 및 커밋, 엔지니어 배정.
