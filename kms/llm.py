@@ -48,21 +48,42 @@ class LLMClient:
     def offline(self) -> bool:
         return self.s.provider == "offline"
 
-    def complete_text(self, system: str, user: str, max_tokens: int = 4000) -> str:
-        key = self._key("text", self.s.model, system, user)
-        return self._cached(key, lambda: self._call(system, [self._txt(user)], max_tokens))
+    def complete_text(
+        self,
+        system: str,
+        user: str,
+        max_tokens: int = 4000,
+        *,
+        fast: bool = False,
+        timeout: float | None = None,
+    ) -> str:
+        key_parts = ("text", self.s.model, system, user) + (("fast",) if fast else ())
+        key = self._key(*key_parts)
+        return self._cached(key, lambda: self._call(system, [self._txt(user)], max_tokens, fast=fast, timeout=timeout))
 
-    def complete_json(self, system: str, user: str, model: Type[T], max_tokens: int = 8000, retries: int = 2) -> T:
+    def complete_json(
+        self,
+        system: str,
+        user: str,
+        model: Type[T],
+        max_tokens: int = 8000,
+        retries: int = 2,
+        *,
+        fast: bool = False,
+        timeout: float | None = None,
+    ) -> T:
         schema = json.dumps(model.model_json_schema(), ensure_ascii=False)
         sys = (
             f"{system}\n\nReturn ONLY one JSON object (no prose, no code fences) that validates against this JSON Schema:\n{schema}"
         )
-        key = self._key("json", self.s.model, sys, user)
+        key_suffix = ("fast",) if fast else ()
+        key = self._key("json", self.s.model, sys, user, *key_suffix)
+        eff_retries = 0 if fast else retries
         last_err = None
-        for attempt in range(retries + 1):
+        for attempt in range(eff_retries + 1):
             prompt = user if attempt == 0 else f"{user}\n\nYour previous output was invalid: {last_err}. Return valid JSON only."
-            k = key if attempt == 0 else self._key("json", self.s.model, sys, prompt)
-            raw = self._cached(k, lambda: self._call(sys, [self._txt(prompt)], max_tokens))
+            k = key if attempt == 0 else self._key("json", self.s.model, sys, prompt, *key_suffix)
+            raw = self._cached(k, lambda: self._call(sys, [self._txt(prompt)], max_tokens, fast=fast, timeout=timeout))
             try:
                 return model.model_validate(_parse_json(raw))
             except (ValidationError, ValueError) as e:
@@ -117,12 +138,28 @@ class LLMClient:
     def _img(self, png: bytes) -> dict:
         return {"type": "image", "png_b64": base64.b64encode(png).decode()}
 
-    def _call(self, system: str, parts: list[dict], max_tokens: int, model: str | None = None) -> str:
+    def _call(
+        self,
+        system: str,
+        parts: list[dict],
+        max_tokens: int,
+        model: str | None = None,
+        *,
+        fast: bool = False,
+        timeout: float | None = None,
+    ) -> str:
         model = model or self.s.model
         if self.s.provider == "anthropic":
             import anthropic
 
             client = self._sdk(lambda: anthropic.Anthropic(max_retries=6))
+            if fast or timeout is not None:
+                opts: dict = {}
+                if fast:
+                    opts["max_retries"] = 0
+                if timeout is not None:
+                    opts["timeout"] = timeout
+                client = client.with_options(**opts)
             content = [
                 {"type": "text", "text": p["text"]} if p["type"] == "text" else
                 {"type": "image", "source": {"type": "base64", "media_type": "image/png", "data": p["png_b64"]}}
@@ -130,21 +167,45 @@ class LLMClient:
             ]
             # system prompt (instructions + TBox + JSON schema) is identical across calls -> prompt cache
             sys_blocks = [{"type": "text", "text": system, "cache_control": {"type": "ephemeral"}}]
-            r = client.messages.create(model=model, max_tokens=max_tokens, system=sys_blocks,
-                                             messages=[{"role": "user", "content": content}])
+            kw: dict = {
+                "model": model,
+                "max_tokens": max_tokens,
+                "system": sys_blocks,
+                "messages": [{"role": "user", "content": content}],
+            }
+            if fast:
+                kw["thinking"] = {"type": "between_tools"}
+            if timeout is not None:
+                kw["timeout"] = timeout
+            r = client.messages.create(**kw)
             return "".join(b.text for b in r.content if getattr(b, "type", "") == "text")
         if self.s.provider == "openai":
             import openai
 
             client = self._sdk(lambda: openai.OpenAI(max_retries=6))
+            if fast or timeout is not None:
+                opts = {}
+                if fast:
+                    opts["max_retries"] = 0
+                if timeout is not None:
+                    opts["timeout"] = timeout
+                client = client.with_options(**opts)
             content = [
                 {"type": "text", "text": p["text"]} if p["type"] == "text" else
                 {"type": "image_url", "image_url": {"url": f"data:image/png;base64,{p['png_b64']}"}}
                 for p in parts
             ]
-            r = client.chat.completions.create(model=model, max_completion_tokens=max_tokens,
-                                                     messages=[{"role": "system", "content": system},
-                                                               {"role": "user", "content": content}])
+            kw = {
+                "model": model,
+                "max_completion_tokens": max_tokens,
+                "messages": [
+                    {"role": "system", "content": system},
+                    {"role": "user", "content": content},
+                ],
+            }
+            if timeout is not None:
+                kw["timeout"] = timeout
+            r = client.chat.completions.create(**kw)
             return r.choices[0].message.content or ""
         raise OfflineCacheMiss("offline provider")
 
