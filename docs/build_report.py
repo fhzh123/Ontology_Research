@@ -128,8 +128,10 @@ def render(d: dict) -> str:
         f"<td class='mono-s'>{esc((js or '')[:160])}</td></tr>" for s, st, js in (d.get("runs") or []))
 
     ev = d.get("eval") or {}
-    ev_line = (f"골든 역량질문 {n(ev.get('total', '—'))}문항 중 정답 {n(ev.get('passed', '—'))}"
-               f" (정확도 {esc(ev.get('accuracy', '—'))})") if ev else "골든 역량질문 평가는 <code>python -m kms.cli eval</code> 실행 후 채워집니다."
+    pct = lambda x: f"{100*x:.0f}%" if isinstance(x, (int, float)) else "—"
+    ev_line = (f"골든 역량질문 {n(ev.get('n', '—'))}문항 중 {n(ev.get('passed', '—'))}문항 통과 ({pct(ev.get('pass_rate'))}), "
+               f"필수 키워드 포함률 {pct(ev.get('must_contain_rate'))}, 인용 정확도 {pct(ev.get('citation_accuracy'))}, "
+               f"미수록 판별 {pct(ev.get('unknown_accuracy'))}") if ev else "골든 역량질문 평가는 <code>python -m kms.cli eval</code> 실행 후 채워집니다."
     views = ", ".join(f"<code>{esc(v)}</code>" for v in (d.get("views") or [])) or "빌드 후 생성"
 
     vals = dict(
