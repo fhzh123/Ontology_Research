@@ -196,6 +196,8 @@ def test_aggregate_reports_accuracy_intervals_delta_and_uncorrected(tmp_path):
     result = json.loads(out.read_text(encoding="utf-8"))
     assert result["calibration"] == "미보정"
     v2 = result["systems"]["v2"]["offline"]
+    assert v2["n"] == 2
+    assert v2["n_ungraded"] == 0
     assert v2["accuracy"] == 1.0
     assert v2["wilson"] == wilson(2, 2)
     assert v2["by_archetype"]["A1"]["accuracy"] == 1.0
@@ -212,3 +214,53 @@ def test_aggregate_reports_accuracy_intervals_delta_and_uncorrected(tmp_path):
     assert json.loads(again.read_text())["systems"]["v2"]["offline"]["cluster_bootstrap"] == v2["cluster_bootstrap"]
     lo, hi = wilson(0, 10)
     assert lo == 0.0 and 0.2 < hi < 0.35
+
+
+def test_aggregate_excludes_ungraded_pass_none_from_the_denominator(tmp_path):
+    dataset = tmp_path / "data.jsonl"
+    dataset.write_text(
+        "\n".join([
+            json.dumps({"qid": "Q1", "archetype": "A1", "tier": 1, "spans": [{"doc_id": "D01"}]}),
+            json.dumps({"qid": "Q2", "archetype": "A1", "tier": 1, "spans": [{"doc_id": "D01"}]}),
+            json.dumps({"qid": "Q3", "archetype": "A8", "tier": 3, "spans": [], "neg_certificate": [{"chunk_id": "D02:p1:1"}]}),
+        ]) + "\n",
+        encoding="utf-8",
+    )
+    judged = tmp_path / "judged"
+    runs = tmp_path / "runs"
+    judged.mkdir()
+    runs.mkdir()
+    judged.joinpath("v2_offline.jsonl").write_text("".join(json.dumps(r) + "\n" for r in [
+        {"qid": "Q1", "system": "v2", "regime": "offline", "pass": True},
+        {"qid": "Q2", "system": "v2", "regime": "offline", "pass": False},
+        {"qid": "Q3", "system": "v2", "regime": "offline", "pass": None},
+    ]), encoding="utf-8")
+    judged.joinpath("rag_offline.jsonl").write_text("".join(json.dumps(r) + "\n" for r in [
+        {"qid": "Q1", "system": "rag", "regime": "offline", "pass": False},
+        {"qid": "Q2", "system": "rag", "regime": "offline", "pass": False},
+        {"qid": "Q3", "system": "rag", "regime": "offline", "pass": None},
+    ]), encoding="utf-8")
+    runs.joinpath("v2_offline.jsonl").write_text("".join(json.dumps(r) + "\n" for r in [
+        {"qid": "Q1", "system": "v2", "regime": "offline", "latency_ms": 1000, "timeout": False, "error": None, "trace": {"raw": {}}},
+        {"qid": "Q2", "system": "v2", "regime": "offline", "latency_ms": 1100, "timeout": False, "error": None, "trace": {"raw": {}}},
+        {"qid": "Q3", "system": "v2", "regime": "offline", "latency_ms": 1200, "timeout": False, "error": None, "trace": {"raw": {}}},
+    ]), encoding="utf-8")
+    attr = tmp_path / "attribution.jsonl"
+    attr.write_text(json.dumps({"qid": "Q3", "system": "v2", "regime": "offline", "cause": "UNGRADED"}) + "\n", encoding="utf-8")
+
+    result = json.loads(aggregate(dataset, judged, runs, attr, tmp_path / "results.json", n_boot=50, seed=0).read_text(encoding="utf-8"))
+    v2 = result["systems"]["v2"]["offline"]
+    assert v2["n"] == 2
+    assert v2["n_ungraded"] == 1
+    assert v2["passed"] == 1
+    assert v2["accuracy"] == 0.5
+    assert v2["wilson"] == wilson(1, 2)
+    assert v2["by_archetype"]["A1"]["n"] == 2
+    assert "A8" not in v2["by_archetype"]
+    assert v2["latency"]["n"] == 3
+    assert v2["attribution"] == {"UNGRADED": 1}
+    assert result["systems"]["rag"]["offline"]["n_ungraded"] == 1
+    assert result["delta"]["offline"]["v2_minus_rag"] == 0.5
+    assert result["transitions"]["offline"]["v2_vs_rag"]["0_to_1"] == ["Q1"]
+    assert "Q3" not in result["transitions"]["offline"]["v2_vs_rag"]["0_to_1"]
+    assert "Q3" not in result["transitions"]["offline"]["v2_vs_rag"]["1_to_0"]

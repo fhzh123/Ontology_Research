@@ -3,10 +3,13 @@
 Scores are uncorrected. PPI and human calibration are out of scope, and every
 result file says so with `calibration: "미보정"`.
 
-Accuracy uses the judge `pass` bit. Latency, fallback, and the
+Accuracy uses the judge `pass` bit. `pass=None` is ungraded (judge LLM
+unavailable or an empty reason): those items stay out of the accuracy
+denominator and are counted as `n_ungraded`. Latency, fallback, and the
 "correct within 3 seconds and not a fallback" rate come from the run records.
 A fallback is a timeout or any `llm_error` in the raw trace. The two regimes
-are never averaged together.
+are never averaged together. Latency and fallback still include ungraded
+items, because those rates do not use the judge bit.
 
 Intervals: Wilson 95% on the question count, and a document-cluster bootstrap.
 A question's cluster is the first evidence span's doc_id, or the document
@@ -114,21 +117,26 @@ def percentile(values: list[float], p: float) -> Optional[float]:
 def _one(by_qid, judged_rows, run_rows, cause_rows, *, n_boot: int, seed: int) -> dict:
     judged = {row["qid"]: row for row in judged_rows}
     runs = {row["qid"]: row for row in run_rows}
-    qids = [qid for qid in by_qid if qid in judged]
+    present = [qid for qid in by_qid if qid in judged]
+    ungraded = [qid for qid in present if not _scored(judged[qid])]
+    qids = [qid for qid in present if _scored(judged[qid])]
     passed = [qid for qid in qids if judged[qid].get("pass") is True]
     n = len(qids)
     accuracy = (len(passed) / n) if n else None
-    clusters = [( _cluster(by_qid[qid]), judged[qid].get("pass") is True) for qid in qids]
-    latencies = [runs[qid]["latency_ms"] for qid in qids if qid in runs and runs[qid].get("latency_ms") is not None]
-    within = sum(1 for qid in qids if qid in runs and _within(runs[qid]))
-    fallbacks = sum(1 for qid in qids if qid in runs and _fallback(runs[qid]))
+    clusters = [(_cluster(by_qid[qid]), judged[qid].get("pass") is True) for qid in qids]
+    timed = [qid for qid in present if qid in runs]
+    latencies = [runs[qid]["latency_ms"] for qid in timed if runs[qid].get("latency_ms") is not None]
+    within = sum(1 for qid in timed if _within(runs[qid]))
+    fallbacks = sum(1 for qid in timed if _fallback(runs[qid]))
     ready = 0
     for qid in qids:
         run = runs.get(qid)
         if run and judged[qid].get("pass") is True and _within(run) and not _fallback(run):
             ready += 1
+    sla_n = len(timed)
     return {
         "n": n,
+        "n_ungraded": len(ungraded),
         "n_missing_judgement": sum(1 for qid in by_qid if qid not in judged),
         "passed": len(passed),
         "accuracy": accuracy,
@@ -142,10 +150,10 @@ def _one(by_qid, judged_rows, run_rows, cause_rows, *, n_boot: int, seed: int) -
             "p50_ms": percentile(latencies, 0.5),
             "p95_ms": percentile(latencies, 0.95),
             "within_3s": within,
-            "within_3s_rate": (within / n) if n else None,
+            "within_3s_rate": (within / sla_n) if sla_n else None,
             "sla_ms": SLA_MS,
         },
-        "fallback_rate": (fallbacks / n) if n else None,
+        "fallback_rate": (fallbacks / sla_n) if sla_n else None,
         "correct_within_3s_no_fallback": (ready / n) if n else None,
         "attribution": _cause_counts(cause_rows),
     }
@@ -163,6 +171,10 @@ def _group_doc(qids, judged, by_qid) -> dict:
     for qid in qids:
         buckets[_cluster(by_qid[qid])].append(qid)
     return {name: _rate(ids, judged) for name, ids in sorted(buckets.items())}
+
+
+def _scored(row: dict) -> bool:
+    return row.get("pass") is True or row.get("pass") is False
 
 
 def _rate(qids: list[str], judged: dict) -> dict:
@@ -225,8 +237,8 @@ def _transitions(judged: dict) -> dict:
     for regime in regimes:
         block = {}
         for left, right in pairs:
-            a = {row["qid"]: row.get("pass") is True for row in judged.get((left, regime), [])}
-            b = {row["qid"]: row.get("pass") is True for row in judged.get((right, regime), [])}
+            a = {row["qid"]: row.get("pass") is True for row in judged.get((left, regime), []) if _scored(row)}
+            b = {row["qid"]: row.get("pass") is True for row in judged.get((right, regime), []) if _scored(row)}
             shared = sorted(set(a) & set(b))
             # 0_to_1: `right` failed and `left` passed. Named left_vs_right.
             block[f"{left}_vs_{right}"] = {
