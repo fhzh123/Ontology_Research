@@ -47,15 +47,35 @@ def specimen() -> dict:
 
 
 def specimen_qc() -> dict:
+    """One qc_log.jsonl row in the shape kms/eval_v2/qc.py writes (flat log + g1..g5 flags)."""
+    atom = lambda v, u=None, c="eq", pol="pos": {"value": v, "unit": u, "comparator": c, "polarity": pol}
     return {
-        "g1": {"pass": True, "verifier_a": ["08:00~08:50 거래 가능(필수)", "점검일에는 열리지 않음(필수)"],
-               "verifier_b": ["프리마켓 거래시간 08:00부터 08:50", "점검일 제외 조건"], "bijection": "2/2"},
-        "g2": {"pass": True, "ablation": [{"sid": "s1", "answer_changes": True}, {"sid": "s2", "answer_changes": True}],
-               "lcs_ratio": 0.18, "lcs_limit": 0.25, "rewritten": False, "bm25_top1_solves": False},
-        "g3": {"pass": None, "note": "반증 인증서는 A6·A8 문항만 해당합니다."},
-        "g4": {"pass": True, "m0": 0, "oracle": 1, "ablations": [{"sid": "s1", "y": 0}, {"sid": "s2", "y": 0}], "sni": 1.0, "tier": 3},
-        "g5": {"pass": None, "status": "pending", "in_review_queue": False},
+        "qid": "Q0017", "archetype": "A3", "question": specimen()["question"], "lcs_before": 0.18, "lcs_after": 0.18,
+        "derivations": [{"state": "ANSWERABLE", "nuggets": [atom("08:00~08:50", "KST", "range"), atom("점검일에는 열리지 않음", None, None, "neg")]},
+                        {"state": "ANSWERABLE", "nuggets": [atom("08:00~08:50", "KST", "range"), atom("점검일에는 열리지 않음", None, None, "neg")]}],
+        "roundtrip": [True, True], "bm25": ["D02:p003:004", "D02:p003:005", "D02:p004:001", "D05:p002:003", "D02:p005:002"],
+        "top1": False, "ablation": {"s1": False, "s2": False}, "shortcut": False, "m0": False, "oracle": True,
+        "tier": 3, "sni": 1.0, "g1": True, "g2": True, "g3": True, "g4": True, "g5": "pending", "reason": None, "selected": True,
     }
+
+
+def qc_rows() -> list[dict]:
+    """500 synthetic qc_log rows whose reasons use the strings qc.py really writes."""
+    rng = random.Random(3)
+    plan = [("G1 mismatch", 160), ("error: certificate label count mismatch", 12), ("LEAK", 17), ("invalid closure", 9),
+            ("no upper-quartile near miss", 21), ("schema: nuggets: too short", 14), (None, 267)]
+    reasons = [r for r, n in plan for _ in range(n)]
+    rng.shuffle(reasons)
+    k = reasons.index(None)
+    reasons[0], reasons[k] = reasons[k], reasons[0]          # row 0 becomes the specimen, the 99 others are chosen below
+    rows, chosen = [], 0
+    for i, r in enumerate(reasons):
+        sel = i > 0 and r is None and chosen < 99
+        chosen += sel
+        rows.append({"qid": f"C{i + 1:04d}", "archetype": rng.choice(list(ARCH_FINAL)), "reason": r, "selected": sel,
+                     "g1": r != "G1 mismatch" and not (r or "").startswith(("schema", "error")), "g2": True, "g3": r is None, "g4": r is None, "g5": "pending"})
+    rows[0] = dict(specimen_qc(), reason=None, selected=True)
+    return rows
 
 
 def dataset_records() -> list[dict]:
@@ -75,16 +95,21 @@ def dataset_records() -> list[dict]:
 
 
 def manifest() -> dict:
+    """dataset_manifest.json as run_qc() writes it."""
+    rows = qc_rows()
+    recs = dataset_records()
+    gates = {g: sum(r.get(g) is True for r in rows) for g in ("g1", "g2", "g3", "g4")}
     return {
-        "corpus_sha256": "9894cd07" + "0" * 56, "dataset_sha256": "b27f31c8" + "0" * 56, "built_at": "2026-12-19T09:00:00+09:00",
-        "models": {"generator": "openai:gpt-5.1", "verifier_a": "anthropic:haiku-5.5", "verifier_b": "openai:gpt-4.1-mini",
-                   "reader": "anthropic:haiku-5.5"},
-        "candidates": 500,
-        "gate_survivors": [{"gate": "candidates", "n": 500}, {"gate": "g1", "n": 340}, {"gate": "g2", "n": 233},
-                           {"gate": "g3", "n": 188}, {"gate": "g4", "n": 188}, {"gate": "final", "n": 100}],
-        "drop_reasons": {"G1 두 검증자의 너깃이 일치하지 않음": 138, "G1 검증 오류": 22, "G2 스팬을 지워도 답이 같음(홉 부족)": 71,
-                         "G2 근거 문구를 그대로 옮김": 36, "G3 누수(LEAK)": 17, "G3 너무 쉬운 A8(근접 오답 없음)": 28},
-        "review_queue": 15,
+        "created_at": "2026-12-19T00:00:00+00:00", "corpus_sha256": "9894cd07" + "0" * 56, "dataset_sha256": "b27f31c8" + "0" * 56,
+        "models": {"verifier_a": "anthropic:claude-haiku-5-5", "verifier_b": "openai:gpt-4.1-mini", "reader": "anthropic:claude-haiku-5-5",
+                   "generator": "openai:gpt-5.1"},
+        "candidates": len(rows), "target": 100, "selected": 100, "shortfall": 0, "gates": gates, "g5": "pending", "review_pending": 15,
+        "schema_valid": sum(not (r["reason"] or "").startswith("schema") for r in rows),
+        "documents": {d: sum(1 for x in recs if x["spans"][0]["doc_id"] == d) for d in DOC_FINAL},
+        "archetypes": {a: sum(1 for x in recs if x["archetype"] == a) for a in ARCH_FINAL},
+        "tiers": {str(t): sum(1 for x in recs if x["tier"] == t) for t in (1, 2, 3)},
+        "archetype_targets": {"A1": 12, "A2": 14, "A3": 16, "A4": 12, "A5": 12, "A6": 12, "A7": 10, "A8": 12},
+        "tier_targets": {"1": 11, "2": 33, "3": 56}, "below_minimum": [],
     }
 
 
@@ -95,7 +120,9 @@ def eval_cases() -> list[dict]:
         return {"dataset": {"qid": qid, "archetype": arch, "question": q, "expected_state": state, "nuggets": nug},
                 "run": {"qid": qid, "system": system, "regime": regime, "answer": ans, "status": status, "citations": cites,
                         "latency_ms": lat, "timeout": to, "error": None},
-                "judged": dict({"qid": qid, "system": system, "regime": regime}, **judged), "attr": dict({"qid": qid, "system": system, "regime": regime}, **attr)}
+                "judged": dict({"qid": qid, "system": system, "regime": regime}, **judged),
+                "attr": None if attr["cause"] == "PASS" else {"qid": qid, "system": system, "regime": regime, "archetype": arch, "expected_state": state,
+                                                              "f1_flag": attr["f1_flag"], "cause": attr["cause"], "detail": {"why": attr["why"]}}}
     t = lambda nid, v, u=None, c="eq", vit=True, kind="time": {"nid": nid, "kind": kind, "value": v, "unit": u, "comparator": c, "polarity": "pos", "vital": vit, "span_ids": []}
     return [
         case("Q0012", "A1", "NXT 메인마켓의 거래시간은 몇 시부터 몇 시까지인가요?", "ANSWERABLE", [t("n1", "09:00~15:20", "KST", "range")],
@@ -143,46 +170,45 @@ def eval_cases() -> list[dict]:
 
 
 def tier_a() -> dict:
-    spec = [
-        ("CR_true", "어휘 적합률", 0.81, 0.74, "≥ 0.80", "클래스·속성 이름이 코퍼스 어휘에 근거한 비율"),
-        ("OntoClean 위반", "rigid가 anti-rigid 아래에 놓인 수", 0, 2, "= 0", "메타속성 위반 건수"),
-        ("LIR*", "정의 명시율", 0.92, 0.55, "≥ 0.90", "정의가 적힌 클래스 비율"),
-        ("AVR", "abstract 직속 위반율", 0.04, 0.09, "≤ 0.05", "추상 클래스에 직접 붙은 인스턴스 비율"),
-        ("루트 도메인 점유율", "한 루트가 차지하는 클래스 비율", 0.38, 0.61, "≤ 0.50", "도메인 쏠림 지표"),
-        ("description 덤핑률", "사실이 description에 묻힌 비율", 0.12, 0.31, "≤ 0.20", "타입 속성 대신 설명 문장으로 들어간 클레임"),
-        ("별칭 해소율", "같은 대상의 표면형이 합쳐진 비율", 0.77, 0.58, "≥ 0.70", "엔티티 병합 정확도"),
-        ("교차 문서 엔티티 비율", "둘 이상 문서에서 만난 엔티티", 0.29, 0.18, "≥ 0.25", "문서 간 연결성"),
-        ("LCWA 배선", "생성·승인·읽기 경로 존재", 1.0, 0.33, "= 1.0", "완전성 진술이 읽기 경로까지 이어지는지"),
-        ("미모델링 조건 비율", "조건이 문장으로만 남은 클레임", 0.14, 0.37, "≤ 0.20", "condition_text에만 있는 조건"),
-    ]
-    out: dict = {"systems": {"v1": {}, "v2": {}}}
-    for name, definition, v2, v1, thr, longdef in spec:
-        for sysname, val in (("v2", v2), ("v1", v1)):
-            ok = _check(val, thr)
-            out["systems"][sysname][name] = {"value": val, "threshold": thr, "pass": ok, "definition": f"{definition}. {longdef}"}
+    """gate_tierA.json in the shape quality_v2.build() writes (excerpt of the real metric keys; values invented)."""
+    d = "정의(예시)"
+    rows = {  # key: (v1, v2, threshold, ok1, ok2)
+        "cr_true": (0.9982, 0.9978, ">= 0.99"), "ontoclean_violations": (2, 2, "== 0"), "acyclic": (True, True, "== true"),
+        "lir_star": (0.55, 0.64, ">= 0.80"), "avr": (0.09, 0.07, "<= 0.02 (abstract direct ≈ 0)"), "gts": (0.31, 0.28, "<= 0.10"),
+        "alias_resolution_rate": (0.58, 0.81, ">= 0.95"), "cross_doc_entity_rate": (0.03, 0.05, ">= 0.20 (draft)"),
+        "citation_overrun": (310, 242, "== 0"), "unmodeled_condition_rate": (0.37, 0.15, "<= 0.05 (draft)"),
+    }
+    def ok(v, thr):
+        op, _, rest = thr.partition(" ")
+        if isinstance(v, bool):
+            return v is True
+        n = float(rest.split(" ")[0])
+        return {">=": v >= n, "<=": v <= n, "==": v == n}[op]
+    out = {"systems": {"v1": {}, "v2": {}}}
+    for k, (a, b, thr) in rows.items():
+        for s_, v in (("v1", a), ("v2", b)):
+            out["systems"][s_][k] = {"value": v, "threshold": thr, "pass": ok(v, thr), "definition": d}
+    for s_, g in (("v1", 27), ("v2", 42)):
+        out["systems"][s_]["lcwa_wiring"] = {"value": {"generated": g, "approved": 0, "read_path": False, "readers": []},
+                                             "threshold": "generated>0 and approved>0 and read_path", "pass": False, "definition": d}
+        out["systems"][s_]["cross_doc_jaccard"] = {"value": {"paired": {"D01↔D08": .02, "D02↔D08": .05}, "paired_min": 0.02, "paired_max": 0.05, "all_pairs": {}},
+                                                   "threshold": "paired min >= 0.10 (draft)", "pass": False, "definition": d}
     return out
 
 
-def _check(v, thr):
-    op, _, num = thr.partition(" ")
-    num = float(num)
-    return {"≥": v >= num, "≤": v <= num, "=": v == num}[op]
-
-
-# ── results ─────────────────────────────────────────────────────────────────
+# ── results (shape written by kms/eval_v2/aggregate.py) ──────────────────────
 def _wilson(k, n, z=1.96):
     if n == 0:
-        return (0.0, 0.0)
+        return [0.0, 0.0]
     p = k / n
     d = 1 + z * z / n
     c = (p + z * z / (2 * n)) / d
     h = z * ((p * (1 - p) / n + z * z / (4 * n * n)) ** 0.5) / d
-    return (max(0.0, c - h), min(1.0, c + h))
+    return [round(max(0.0, c - h), 6), round(min(1.0, c + h), 6)]
 
 
-def _cell(k, n):
-    lo, hi = _wilson(k, n)
-    return {"value": round(k / n, 4) if n else 0.0, "lo": round(lo, 4), "hi": round(hi, 4), "n": n, "k": k}
+def _rate(k, n):
+    return {"n": n, "passed": k, "accuracy": k / n if n else None, "wilson": _wilson(k, n)}
 
 
 def results() -> dict:
@@ -190,50 +216,45 @@ def results() -> dict:
     recs = dataset_records()
     base = {"v1": {1: .82, 2: .55, 3: .30}, "v2": {1: .85, 2: .66, 3: .52}, "rag": {1: .90, 2: .60, 3: .22}}
     boost = {"A2": .06, "A6": .08, "A7": .04, "A8": .04, "A5": -.03}
-    hasot = {"v1": 0.0, "v2": 0.23, "rag": 0.04}
-    outcome: dict = {}
+    timeout_p = {"v1": 0.0, "v2": 0.23, "rag": 0.04}
+    ok: dict = {}
     for s in base:
         for r in recs:
             p = base[s][r["tier"]] + (boost.get(r["archetype"], 0) if s != "rag" else 0)
-            outcome[(s, "offline", r["qid"])] = rng.random() < p
+            ok[(s, "offline", r["qid"])] = rng.random() < p
     for s in base:
         for r in recs:
-            off = outcome[(s, "offline", r["qid"])]
-            outcome[(s, "online", r["qid"])] = off and not (s != "v1" and rng.random() < hasot[s])
-    out: dict = {"calibrated": False, "meta": {"n_questions": 100, "dataset_sha256": manifest()["dataset_sha256"]}, "systems": {}, "delta_onto": {}, "transitions": {}}
+            ok[(s, "online", r["qid"])] = ok[(s, "offline", r["qid"])] and not (s != "v1" and rng.random() < timeout_p[s])
+    out: dict = {"calibration": "미보정", "n_boot": 1000, "seed": 0, "systems": {}, "delta": {}, "transitions": {}}
     for s in base:
         out["systems"][s] = {}
         for g in ("offline", "online"):
-            def agg(sel):
+            def grp(sel):
                 rows = [x for x in recs if sel(x)]
-                return _cell(sum(outcome[(s, g, x["qid"])] for x in rows), len(rows))
-            blk = {"accuracy": agg(lambda x: True),
-                   "by_archetype": {a: agg(lambda x, a=a: x["archetype"] == a) for a in ARCH_FINAL},
-                   "by_tier": {str(t): agg(lambda x, t=t: x["tier"] == t) for t in (1, 2, 3)},
-                   "by_doc": {d: agg(lambda x, d=d: x["spans"][0]["doc_id"] == d) for d in DOC_FINAL}}
-            to = hasot[s] if g == "online" else 0.0
-            blk["latency"] = {"p50_ms": {"v1": 2980, "v2": 2150, "rag": 1720}[s] + (rng.randint(-60, 60)), "p95_ms": {"v1": 6900, "v2": 3010 if g == "online" else 5200, "rag": 2480}[s],
-                              "within_3s": {"v1": .41, "v2": .93 if g == "online" else .71, "rag": .97}[s]}
-            fails = 100 - blk["accuracy"]["k"]
-            f0 = round(fails * (to / max(1 - blk["accuracy"]["value"], .01))) if to else 0
-            f0 = min(f0, fails)
-            rest = fails - f0
+                return _rate(sum(ok[(s, g, x["qid"])] for x in rows), len(rows))
+            tot = grp(lambda x: True)
+            lat = {"v1": (2980, 6900, .41), "v2": (2150, 3010 if g == "online" else 5200, .93 if g == "online" else .71), "rag": (1720, 2480, .97)}[s]
+            fails = 100 - tot["passed"]
+            to = round(fails * timeout_p[s] / max(1 - tot["accuracy"], .01)) if g == "online" else 0
+            to = min(to, fails)
             w = {"F2": 1, "F3": 2, "F4": 2, "F5": 3, "F6": 3} if s != "rag" else {"F2": 3, "F5": 4, "F6": 4}
-            tot = sum(w.values()); alloc = {k: int(rest * v / tot) for k, v in w.items()}
+            rest = fails - to
+            alloc = {k: int(rest * v / sum(w.values())) for k, v in w.items()}
             alloc[max(w, key=w.get)] += rest - sum(alloc.values())
-            blk["attribution"] = {"F0": f0, **alloc}
-            blk["fallback_rate"] = round(to, 3)
-            blk["clean_3s_rate"] = round(blk["accuracy"]["value"] * (blk["latency"]["within_3s"]) * (1 - to), 3)
-            out["systems"][s][g] = blk
-    for name, a in (("v2_minus_rag", "v2"), ("v1_minus_rag", "v1")):
-        out["delta_onto"][name] = {}
-        out["transitions"][name] = {}
-        for g in ("offline", "online"):
-            d = [outcome[(a, g, x["qid"])] - outcome[("rag", g, x["qid"])] for x in recs]
-            m = sum(d) / 100
-            se = (sum((x - m) ** 2 for x in d) / 99 / 100) ** .5
-            out["delta_onto"][name][g] = {"value": round(m, 4), "lo": round(m - 1.96 * se, 4), "hi": round(m + 1.96 * se, 4)}
-            out["transitions"][name][g] = {"0to1": sum(1 for x in d if x > 0), "1to0": sum(1 for x in d if x < 0),
-                                           "same_pass": sum(1 for x in recs if outcome[(a, g, x["qid"])] and outcome[("rag", g, x["qid"])]),
-                                           "same_fail": sum(1 for x in recs if not outcome[(a, g, x["qid"])] and not outcome[("rag", g, x["qid"])])}
+            out["systems"][s][g] = {
+                "n": 100, "n_ungraded": 0, "n_missing_judgement": 0, "passed": tot["passed"], "accuracy": tot["accuracy"], "wilson": tot["wilson"],
+                "cluster_bootstrap": tot["wilson"],
+                "by_archetype": {a: grp(lambda x, a=a: x["archetype"] == a) for a in ARCH_FINAL},
+                "by_tier": {str(t): grp(lambda x, t=t: x["tier"] == t) for t in (1, 2, 3)},
+                "by_doc": {d: grp(lambda x, d=d: x["spans"][0]["doc_id"] == d) for d in DOC_FINAL},
+                "latency": {"n": 100, "p50_ms": lat[0] + rng.randint(-60, 60), "p95_ms": lat[1], "within_3s": round(lat[2] * 100), "within_3s_rate": lat[2], "sla_ms": 3000.0},
+                "fallback_rate": round(to / 100, 3), "correct_within_3s_no_fallback": round(tot["accuracy"] * lat[2] * (1 - timeout_p[s] * (g == "online")), 3),
+                "attribution": {"PASS": tot["passed"], **({"F0": to} if to else {}), **alloc},
+            }
+    for g in ("offline", "online"):
+        out["delta"][g], out["transitions"][g] = {}, {}
+        for a in ("v2", "v1"):
+            out["delta"][g][f"{a}_minus_rag"] = round(sum(ok[(a, g, x["qid"])] for x in recs) / 100 - sum(ok[("rag", g, x["qid"])] for x in recs) / 100, 6)
+            out["transitions"][g][f"{a}_vs_rag"] = {"0_to_1": [x["qid"] for x in recs if ok[(a, g, x["qid"])] and not ok[("rag", g, x["qid"])]],
+                                                   "1_to_0": [x["qid"] for x in recs if ok[("rag", g, x["qid"])] and not ok[(a, g, x["qid"])]]}
     return out

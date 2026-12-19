@@ -28,7 +28,7 @@ html{-webkit-text-size-adjust:100%}
 body{margin:0;background:var(--paper);color:var(--ink);font:400 var(--fs-b)/1.65 var(--font);font-variant-numeric:tabular-nums}
 a{color:var(--blue);text-underline-offset:3px}
 a:focus-visible,button:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--blue);outline-offset:2px;border-radius:3px}
-h1,h2,h3{margin:0;line-height:1.2;letter-spacing:-.02em;font-weight:750}
+h1,h2,h3{margin:0;line-height:1.2;letter-spacing:-.02em;font-weight:750;word-break:keep-all}
 h1{font-size:var(--fs-xl);max-width:20ch;font-weight:800;letter-spacing:-.03em}
 h2{font-size:var(--fs-l);margin-bottom:.35rem}
 h3{font-size:var(--fs-m);margin-bottom:.25rem}
@@ -53,8 +53,8 @@ section.first{border-top:0;padding-top:.5rem}
 .pad{padding:1.1rem 1.25rem}
 .two{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:var(--gap);align-items:start}
 .two.even{grid-template-columns:1fr 1fr}
-@media(max-width:860px){.two,.two.even{grid-template-columns:1fr}}
-.src{font:400 .8125rem/1.7 var(--src);white-space:pre-wrap;word-break:break-all;margin:0;padding:1rem 1.25rem;color:#26324f}
+@media(max-width:860px){.two,.two.even{grid-template-columns:minmax(0,1fr)}}
+.src{font:400 .8125rem/1.7 var(--src);white-space:pre-wrap;overflow-wrap:anywhere;word-break:normal;margin:0;padding:1rem 1.25rem;color:#26324f}
 mark{background:var(--amber-t);color:inherit;box-shadow:inset 0 -2px 0 var(--amber);padding:0 1px;border-radius:2px}
 mark[data-s="s2"]{background:var(--blue-t);box-shadow:inset 0 -2px 0 var(--blue)}
 mark[data-s="s3"]{background:var(--red-t);box-shadow:inset 0 -2px 0 var(--red)}
@@ -73,11 +73,11 @@ th,td{text-align:left;padding:.55rem .75rem;border-bottom:1px solid var(--rule);
 th{font-weight:650;color:var(--ink-2);font-size:var(--fs-s);background:var(--wash)}
 td.n,th.n{text-align:right}
 .tablewrap{padding:.2rem .3rem;overflow-x:auto;background:var(--sheet);border:1px solid var(--rule);border-radius:var(--r)}
-.tablewrap table{min-width:560px}
+.tablewrap.sticky table{min-width:560px}
 tr:last-child td{border-bottom:0}
 /* rail (gates / layers): a real sequence */
 .stepper{display:grid;grid-template-columns:minmax(14rem,19rem) minmax(0,1fr);gap:var(--gap);align-items:start}
-@media(max-width:860px){.stepper{grid-template-columns:1fr}}
+@media(max-width:860px){.stepper{grid-template-columns:minmax(0,1fr)}}
 .rail{list-style:none;margin:0;padding:0;position:relative}
 .rail::before{content:"";position:absolute;left:1.05rem;top:1.2rem;bottom:1.2rem;width:2px;background:var(--rule)}
 .rail li{position:relative}
@@ -155,12 +155,37 @@ body:not(.js) .seg{display:none}
 .comp{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:var(--gap);align-items:start}
 .comp .stackcol>*+*{margin-top:1.5rem}
 .comp .stackcol .tablewrap table{min-width:0}
-@media(max-width:860px){.comp{grid-template-columns:1fr}}
+@media(max-width:860px){.comp{grid-template-columns:minmax(0,1fr)}}
 th.n{white-space:nowrap}
-@media(max-width:860px){.cols3{grid-template-columns:1fr}}
+@media(max-width:860px){.cols3{grid-template-columns:minmax(0,1fr)}}
 footer{border-top:1px solid var(--rule);padding:1.5rem 0 3rem;color:var(--ink-2);font-size:var(--fs-s)}
 footer p{max-width:none}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+
+footer code{overflow-wrap:anywhere}
+.skiplink{position:absolute;left:-9999px;top:.5rem;background:var(--sheet);color:var(--ink);padding:.5rem 1rem;border:2px solid var(--blue);border-radius:var(--r);z-index:20}
+.skiplink:focus{left:1rem}
+main:focus{outline:none}
+.tablewrap.flat table{min-width:0}
+.tablewrap.sticky thead th:first-child,.tablewrap.sticky tbody th[scope=row]{position:sticky;left:0;z-index:1;background:var(--sheet);box-shadow:1px 0 0 var(--rule)}
+.tablewrap.sticky thead th:first-child{background:var(--wash)}
+.swipe{display:none;margin:.4rem 0 .5rem;font-size:var(--fs-s);color:var(--ink-2)}
+.delta-row{grid-template-columns:7rem minmax(0,1fr) 11rem}
+.delta-note{margin:0 0 .6rem 7rem}
+.attr{display:grid;gap:.9rem}
+.attr-row{display:grid;grid-template-columns:5rem minmax(0,1fr) 14rem;gap:.9rem;align-items:center}
+.attr-list{list-style:none;margin:0;padding:0;font-size:var(--fs-s);color:var(--ink-2);display:flex;flex-wrap:wrap;gap:.1rem .9rem}
+.attr-list b{color:var(--ink)}
+.stack i{flex:0 0 var(--p)}
+@media(max-width:640px){
+  .swipe{display:block}
+  .delta-row{grid-template-columns:minmax(0,1fr)}.delta-note{margin-left:0}
+  .attr{display:flex;gap:1.1rem;overflow-x:auto;padding-bottom:.4rem}
+  .attr-row{display:flex;flex-direction:column;align-items:flex-start;min-width:7.5rem;gap:.5rem}
+  .stack{flex-direction:column;width:44px;height:160px}
+  .attr-list{flex-direction:column}
+  dl.kv{grid-template-columns:1fr}
+}
 @media(prefers-reduced-motion:no-preference){.pane{animation:swap .18s ease-out}@keyframes swap{from{opacity:.4}to{opacity:1}}}
 @media print{.bar{position:static}.js .pane[hidden]{display:block}}
 """
@@ -205,7 +230,8 @@ def shell(*, title: str, current: str, body: str, demo: bool = False, foot: str 
         "<!doctype html>\n<html lang=\"ko\"><head><meta charset=\"utf-8\">"
         "<meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">"
         f"<title>{escape(title)}</title><style>{CSS}</style></head><body>"
+        '<a class="skiplink" href="#main">본문으로 건너뛰기</a>'
         f'<nav class="bar" aria-label="평가 보고서"><div class="wrap"><b>평가 데이터셋 v2</b>{nav}</div></nav>'
-        f"{banner}<main>{body}</main>"
+        f"{banner}<main id=\"main\" tabindex=\"-1\">{body}</main>"
         f'<footer><div class="wrap">{foot}</div></footer><script>{JS}</script></body></html>\n'
     )
