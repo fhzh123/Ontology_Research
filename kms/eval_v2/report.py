@@ -462,6 +462,8 @@ def dataset_page(d: dict, force_demo: bool = False) -> str:
         meta = f'{e(ss[0]["doc_id"])} {ss[0]["page"]}쪽, 청크 {e(cid)}' + ("" if txt else " (원문 청크를 찾지 못해 근거 문구만 보입니다)")
         legend = " ".join(f'<mark data-s="{e(s["sid"])}">{e(s["sid"])}</mark>' for s in ss)
         blocks.append(f'<div class="sheet" style="margin-bottom:1rem"><pre class="src">{body}</pre><div class="cap">{meta}. 근거 {legend}</div></div>')
+    if len(blocks) > 1:
+        blocks = [blocks[0], f'<details class="more src-more"><summary>이어지는 원문 {len(blocks) - 1}개 더 보기</summary>{"".join(blocks[1:])}</details>']
     if not blocks:
         blocks.append('<div class="note"><h3>근거 스팬이 없는 문항입니다</h3><p>기권(A8) 문항은 정답 근거가 없고, 대신 G3의 반증 인증서가 붙습니다.</p></div>')
     nug = "".join(
@@ -542,7 +544,7 @@ def dataset_page(d: dict, force_demo: bool = False) -> str:
 
     body = (
         f'<div class="wrap"><header class="top"><h1>문항 하나가 다섯 관문을 지나는 과정</h1><p class="lead">{e(lead)}</p></header>'
-        f'<section class="first"><div class="two"><div>{"".join(blocks)}</div><div class="sheet pad">{record}</div></div></section>'
+        f'<section class="first"><div class="two qfirst"><div>{"".join(blocks)}</div><div class="sheet pad">{record}</div></div></section>'
         f'<section><h2>관문마다 이 문항에 일어난 일</h2><p class="sub">왼쪽 관문을 고르면 기록이 바뀝니다. 색은 통과(파랑), 탈락(빨강), 사람 확인 대기(노랑)입니다.</p>{stepper}</section>'
         f'<section><h2>후보가 출고 문항이 되기까지</h2><p class="sub">풀 수 있다는 이유로 문항을 버리지 않습니다. 청크 RAG가 맞히면 Tier 1로 내릴 뿐이고, 버리는 경우는 G1 실패, 오류, 누수, 너무 쉬운 기권 문항입니다.</p>{funnel}</section>'
         f'<section><h2>출고된 문항의 구성</h2>{comp}</section>'
@@ -583,6 +585,14 @@ def _cases(d: dict) -> list[dict]:
     return picked
 
 
+def _quote(text, limit: int = 140) -> str:
+    """A cited quote for display: <br> and markdown pipes interpreted, long ones folded behind a summary."""
+    disp = prettify(str(text or ""))[0].strip()
+    if len(disp) <= limit:
+        return f'<span class="quote">{e(disp)}</span>'
+    return f'<details class="more"><summary>{e(disp[:limit].replace(chr(10), " "))}…</summary><span class="quote">{e(disp)}</span></details>'
+
+
 def _det(n: dict) -> bool:
     return n.get("kind") in ("value", "time", "date", "state", "count")
 
@@ -597,7 +607,7 @@ def _case_html(i: int, c: dict) -> str:
     nug = q.get("nuggets", [])
     nl = "".join(f'<li>{chip("필수", "ok") if n.get("vital") else chip("선택")} {e(n.get("value"))}{" " + e(n["unit"]) if n.get("unit") else ""}'
                  f' <span class="muted">{e(n.get("kind"))}</span></li>' for n in nug) or '<li class="muted">정답 너깃 없음. 값을 단정하지 않으면 통과합니다.</li>'
-    cites = "".join(f'<li class="muted">{e(x.get("doc_id"))} {e(x.get("page"))}쪽: {e(x.get("quote"))}</li>' for x in r.get("citations", [])) or '<li class="muted">인용 없음</li>'
+    cites = "".join(f'<li class="muted">{e(x.get("doc_id"))} {e(x.get("page"))}쪽: {_quote(x.get("quote"))}</li>' for x in r.get("citations", [])) or '<li class="muted">인용 없음</li>'
     ok = j.get("pass")
     kind = "ok" if ok else "wait" if ok is None else "bad"
     sysname = r.get("system", j["system"])
@@ -874,8 +884,10 @@ def _headline(res: dict) -> str:
         t3 = lambda s: cell(((((res["systems"].get(s) or {}).get(g)) or {}).get("by_tier") or {}).get("3"))
         a, b = t3("v2"), t3("rag")
         sep = lo is not None and (lo > 0 or hi < 0)
-        s = (f'{REGIMES[g]}에서 v2의 정확도는 rag보다 {abs(v) * 100:.0f}%p {"높습니다" if v > 0 else "낮습니다"}'
-             f'{"" if sep else " (구간이 0을 지나므로 차이가 있다고 말할 수 없습니다)"}.')
+        same = round(abs(v) * 100) == 0
+        gap = "rag와 같습니다" if same else f'rag보다 {abs(v) * 100:.0f}%p {"높습니다" if v > 0 else "낮습니다"}'
+        s = (f'{REGIMES[g]}에서 v2의 정확도는 {gap}'
+             f'{"" if sep or same else " (구간이 0을 지나므로 차이가 있다고 말할 수 없습니다)"}.')
         if a and b and a["value"] is not None and b["value"] is not None:
             s += f' {TIER_NOTE}으로 정한 Tier 3만 보면 v2 {pct(a["value"])}, rag {pct(b["value"])}입니다.'
         out.append(f'<span class="on-{g}">{e(s)}</span>')

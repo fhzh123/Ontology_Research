@@ -180,3 +180,16 @@ def test_cell_accepts_aggregate_blocks_floats_and_dicts():
 def test_attribution_stack_skips_pass_and_ungraded_is_noted(tmp_path):
     h = report._attr(report_demo.results())
     assert "PASS" not in h and "<i style=\"--p:" in h
+
+
+def test_quotes_are_prettified_and_long_ones_fold():
+    h = report._quote("가 | 나 | 다<br>라" + "x" * 200)
+    assert "<details" in h and "&lt;br" not in h and "│" not in h
+    assert "<details" not in report._quote("짧은 인용<br>둘째 줄") and "&lt;br" not in report._quote("짧은 인용<br>둘째 줄")
+
+
+def test_headline_says_same_when_gap_rounds_to_zero():
+    res = {"systems": {"v2": {"offline": {"n": 100}}, "rag": {"offline": {"n": 100}}},
+           "delta": {"offline": {"v2_minus_rag": 0.0}}, "transitions": {"offline": {"v2_vs_rag": {"0_to_1": ["a"] * 5, "1_to_0": ["b"] * 5}}}}
+    h = report._headline(res)
+    assert "rag와 같습니다" in h and "0%p" not in h

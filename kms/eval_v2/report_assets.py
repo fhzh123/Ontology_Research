@@ -101,7 +101,7 @@ tr:last-child td{border-bottom:0}
 .pane{padding:1.1rem 1.35rem}
 .pane h3{margin-bottom:.5rem}
 .js .pane[hidden]{display:none}
-.versus{display:grid;grid-template-columns:1fr 1fr;gap:1rem}
+.versus{display:grid;grid-template-columns:1fr 1fr;gap:1rem;align-items:start}
 @media(max-width:640px){.versus{grid-template-columns:1fr}}
 .versus>div{background:var(--wash);border:1px solid var(--rule);border-radius:var(--r);padding:.75rem .9rem}
 .versus h4,.mini{margin:0 0 .35rem;font-size:var(--fs-s);font-weight:650;color:var(--ink-2)}
@@ -162,6 +162,11 @@ footer{border-top:1px solid var(--rule);padding:1.5rem 0 3rem;color:var(--ink-2)
 footer p{max-width:none}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 
+details.more>summary{cursor:pointer;color:var(--ink-2)}
+details.more[open]>summary{margin-bottom:.4rem}
+.quote{white-space:pre-line;overflow-wrap:anywhere}
+.src-more{margin-bottom:1rem}
+@media(max-width:860px){.two.qfirst>.pad{order:-1}}
 footer code{overflow-wrap:anywhere}
 .skiplink{position:absolute;left:-9999px;top:.5rem;background:var(--sheet);color:var(--ink);padding:.5rem 1rem;border:2px solid var(--blue);border-radius:var(--r);z-index:20}
 .skiplink:focus{left:1rem}
