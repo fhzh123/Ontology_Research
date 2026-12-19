@@ -42,6 +42,7 @@ from typing import Any, Literal
 from pydantic import BaseModel, Field
 
 from kms.eval_v2.corpus import corpus_hash, open_corpus
+from kms.eval_v2.nugget_spec import SPEC_KO, norm_text
 from kms.eval_v2.roles import get_role_llm, role_spec
 
 # ───────── Constants ─────────
@@ -94,6 +95,17 @@ _RE_CLOSURE_CUE = re.compile(
     r"|(?:이외|외)(?:에는|는)?\s*(?:불가|제외|금지|제한)"
     r"|해당\s*(?:없음|안\s*됨)|전용|한정"
 )
+_RE_ILLUSTRATIVE_STRICT = re.compile(
+    r"예시|예\)|예를\s*들|예\s*[:：]|\bex\.?|\be\.g\.|대표적(?:인|으로)|비롯한|이외에도|따위",
+    re.I,
+)
+_RE_OPEN_ETC = re.compile(r"(?:^|[\s,)가-힣A-Za-z0-9])등(?:이|을|에|의|으로|과|와|은|는|[\s.,)\]]|$)")
+_RE_CONFLICT_PHRASE = re.compile(r"충돌|모순|상충|엇갈|다르게\s*적혀|서로\s*다르|일치하지")
+_RE_DIFF_SCOPE_ADMISSION = re.compile(
+    r"서로\s*다른\s*(?:시장|시스템|기관|대상|직군|유형|지역|거래소|항목|부서|제도|매체)"
+    r"|하나는\s*.{1,30}다른\s*하나는|대조하는|각각\s*.{1,25}와"
+)
+_RE_TITLE_PARENS = re.compile(r"\(([^()]{1,24})\)")
 _RE_ENUM_BULLET = re.compile(r"(?:^|\n)\s*(?:[-·•▷▶◆*]|\d+[.)]|[①-⑩])\s*\S")
 _RE_TABLE_ROW = re.compile(r"(?:^|\n)\s*\|.+\|")
 
@@ -214,6 +226,68 @@ class _LLMGeneratedItem(BaseModel):
     nuggets: list[_LLMNugget] = Field(default_factory=list)
     spans: list[_LLMSpan] = Field(default_factory=list)
     proof_groups: list[list[str]] = Field(default_factory=list)
+    # Internal self-verification fields (validated in Python, never emitted as top-level record keys)
+    a7_same_scope: bool | None = None
+    a7_same_scope_reason: str | None = None
+    a6_is_exhaustive_list: bool | None = None
+
+
+def _doc_scope_tags(doc_title: str) -> set[str]:
+    """Extract normalized parenthetical scope tags from a document title (domain-neutral)."""
+    tags: set[str] = set()
+    for grp in _RE_TITLE_PARENS.findall(doc_title or ""):
+        for part in re.split(r"[,/·&\s]+", grp):
+            tok = unicodedata.normalize("NFKC", part).strip().lower()
+            if len(tok) >= 2 and tok not in _STOP_MENTIONS:
+                tags.add(tok)
+    return tags
+
+
+def _has_disjoint_doc_scopes(ch_a: ChunkRec, ch_b: ChunkRec) -> bool:
+    """True when two chunks belong to different documents with mutually exclusive parenthetical scope tags.
+
+    Example (domain-neutral): ``규정(정규직)`` vs ``규정(계약직)`` or ``매매제도(A)`` vs ``매매제도(B)``.
+    Even if one document mentions the other in a comparison footnote, the two documents govern
+    distinct scopes unless an explicit revision/supersede marker is present.
+    """
+    if ch_a.doc_id == ch_b.doc_id:
+        return False
+    tags_a = _doc_scope_tags(ch_a.doc_title)
+    tags_b = _doc_scope_tags(ch_b.doc_title)
+    if not tags_a or not tags_b or (tags_a & tags_b):
+        return False
+    return True
+
+
+def _a2_leaked_entities(question: str, nuggets: list[dict[str, Any]]) -> list[str]:
+    """Return answer entity strings from A2 vital nuggets that leaked verbatim into ``question``."""
+    q_norm = norm_text(question)
+    if not q_norm:
+        return []
+    leaked: list[str] = []
+    for n in nuggets:
+        if not n.get("vital", True):
+            continue
+        kind = (n.get("kind") or "").lower()
+        val = (n.get("value") or "").strip()
+        if not val:
+            continue
+        if kind == "entity" or (kind == "text" and len(val) <= 15):
+            vn = norm_text(val)
+            if len(vn) >= 2 and vn in q_norm:
+                leaked.append(val)
+    return leaked
+
+
+def is_illustrative_list(text: str) -> bool:
+    """True when text marks an example/non-exhaustive list that cannot prove LCWA closure (A6)."""
+    if not text:
+        return True
+    if _RE_ILLUSTRATIVE_STRICT.search(text):
+        return True
+    if _RE_OPEN_ETC.search(text) and not _RE_CLOSURE_CUE.search(text):
+        return True
+    return False
 
 
 # ───────── Corpus loading (firewalled) ─────────
@@ -266,10 +340,10 @@ def detect_anchors(chunks: list[ChunkRec]) -> dict[str, list[AnchorHit]]:
                 hits.append(AnchorHit(ch.chunk_id, "quantity_time", m.start(), m.end(), m.group(0)))
                 break
 
-        # 2. closure_list (explicit exhaustive cue OR rich enumeration/table >= 3 rows)
+        # 2. closure_list (strict exhaustive cue vs general enumeration/table)
         m_cl = _RE_CLOSURE_CUE.search(txt)
-        if m_cl:
-            hits.append(AnchorHit(ch.chunk_id, "closure_list", m_cl.start(), m_cl.end(), m_cl.group(0)))
+        if m_cl and not _RE_ILLUSTRATIVE_STRICT.search(txt):
+            hits.append(AnchorHit(ch.chunk_id, "closure_list", m_cl.start(), m_cl.end(), f"strict:{m_cl.group(0)}"))
         else:
             bullets = list(_RE_ENUM_BULLET.finditer(txt))
             trows = list(_RE_TABLE_ROW.finditer(txt))
@@ -424,12 +498,17 @@ def build_bridge_graph(
         u_at = anchor_types.get(u_id, set())
         v_at = anchor_types.get(v_id, set())
 
-        # tension edge (candidate A7): shared entity + differing numeric/time values or revision cue
+        # tension edge (candidate A7): shared entity + differing numeric/time values or revision cue,
+        # excluding cross-document pairs whose doc-title scope tags are strictly disjoint (false conflicts).
         u_nums, v_nums = nums_by_chunk[u_id], nums_by_chunk[v_id]
         diff_vals = bool(u_nums and v_nums and (u_nums ^ v_nums))
-        if (cross_doc or has_revision.get(u_id) or has_revision.get(v_id)) and (
-            diff_vals or has_revision.get(u_id) or has_revision.get(v_id)
-        ) and len(shared) >= 2:
+        disjoint_scopes = _has_disjoint_doc_scopes(u, v)
+        if (
+            not disjoint_scopes
+            and (cross_doc or has_revision.get(u_id) or has_revision.get(v_id))
+            and (diff_vals or has_revision.get(u_id) or has_revision.get(v_id))
+            and len(shared) >= 2
+        ):
             tw = round(w * (1.6 if cross_doc else 1.2) * (1.3 if diff_vals else 1.0), 3)
             adj[u_id].append(BridgeEdge(u_id, v_id, "tension", tw, top_shared))
             adj[v_id].append(BridgeEdge(v_id, u_id, "tension", tw, top_shared))
@@ -696,6 +775,9 @@ def plan_candidate_slots(
     anchor_map: dict[str, set[str]] = {
         cid: {h.anchor_type for h in hs} for cid, hs in anchors.items()
     }
+    strict_closure_chunks: set[str] = {
+        cid for cid, hs in anchors.items() if any(h.anchor_type == "closure_list" and h.matched.startswith("strict:") for h in hs)
+    }
     used_pairs: Counter[tuple[str, str]] = Counter()  # (chunk_id, archetype)
     used_chunk_total: Counter[str] = Counter()
     used_page: Counter[tuple[str, int]] = Counter()
@@ -716,6 +798,12 @@ def plan_candidate_slots(
                 if at in ats:
                     score += 5.0 - rank_idx * 1.2
                     break
+            # For A6: strongly prefer strict closed-list chunks and penalize illustrative examples
+            if arch == "A6":
+                if cid in strict_closure_chunks:
+                    score += 4.0
+                if is_illustrative_list(ch.text):
+                    score -= 6.0
             # Edge match priority for multi-hop archetypes (restricted to allowed_docs pool)
             if pref_edges:
                 edge_hits = [e for e in edges if e.edge_type in pref_edges and e.dst in by_id]
@@ -861,35 +949,46 @@ def locate_span(chunk_text: str, quote: str) -> tuple[int, int, str] | None:
 _ARCH_INSTRUCTIONS: dict[str, str] = {
     "A1": (
         "아키타입 A1 (단일 타입 값 정밀도): 수치, 비율(%), 금액, 시각, 날짜, 기간, 횟수 등 정확한 타입 값과 단위를 묻는 질문을 작성하라. "
-        "expected_state='ANSWERABLE'. vital 너깃에 kind(value|time|date|count), value, unit, comparator를 정확히 적고 근거 스팬 1개 이상 연결하라."
+        "expected_state='ANSWERABLE'. SPEC_KO 형식에 맞춰 vital 너깃(value/time/date/count)을 원자 값으로 적고 근거 스팬 1개 이상 연결하라."
     ),
     "A2": (
-        "아키타입 A2 (분류·부분 상속, 부모명 마스킹): 상위 범주(예: 전체 제도·지역·유형)에 규정된 규칙을 하위 구체 항목에 적용해 묻는 질문을 작성하라. "
-        "핵심: 질문에서는 가능하면 상위 범주명을 숨기고(마스킹) 하위 항목 이름으로 물으며, 소속/분류 근거 스팬과 상위 규칙 스팬을 함께 spans 및 proof_groups(2개 이상)에 넣어라. "
-        "expected_state='ANSWERABLE'."
+        "아키타입 A2 (분류·부분 상속, 부모명 마스킹): 상위 범주(전체 제도·지역·유형·화면 범주)에 규정된 규칙을 하위 구체 항목에 적용해 묻거나, "
+        "하위 항목이 속하는 상위 범주를 묻는 질문을 작성하라. "
+        "핵심 금지 규칙: 질문에 상위 범주명이나 정답 entity 문자열(nuggets[*].value)이 그대로 들어가면 안 된다! "
+        "반드시 부모/정답 범주명을 숨기고(마스킹) 하위 구체 항목·기능·사례로 질문하라. "
+        "소속/분류 근거 스팬과 규칙 스팬을 함께 spans 및 proof_groups(2개 이상)에 넣어라. expected_state='ANSWERABLE'."
     ),
     "A3": (
         "아키타입 A3 (다중 조건 결합): 두 가지 이상의 조건(자격·시각·예외·채널·수치 등)을 동시에 적용해야 답할 수 있는 구체적 시나리오 질문을 작성하라. "
         "모든 조건을 만족하거나 예외 조건이 결합된 경우 expected_state='ANSWERABLE', 한 조건은 위반하지만 다른 속성(예: 기준 값)은 유효한 경우 expected_state='PARTIAL_CONSTRAINT_VIOLATION'. "
-        "각 조건 축을 뒷받침하는 스팬을 spans 및 proof_groups에 모두 포함하라."
+        "각 조건 축을 뒷받침하는 스팬을 spans 및 proof_groups에 모두 포함하고, 질문이 직접 묻는 원자 사실만 vital=true 너깃으로 적어라."
     ),
     "A4": (
         "아키타입 A4 (절차 순서·선행조건): 업무 절차의 단계 순서, 선행 요건, 예외 시 조치 순서를 묻는 질문을 작성하라. "
-        "expected_state='ANSWERABLE'. 핵심 단계들을 kind='step' vital 너깃으로 나열하고 관련 스팬을 연결하라."
+        "expected_state='ANSWERABLE'. SPEC_KO에 따라 절차의 각 단계를 kind='step', 15자 이내 짧은 명사구 단계 이름으로 nid 순서대로 작성하고 관련 스팬을 연결하라."
     ),
     "A5": (
         "아키타입 A5 (완전 열거·집계): 항목 전체 목록 열거, 개수 집계(총 몇 가지), 또는 여러 항목의 수치 비교를 묻는 질문을 작성하라. "
-        "expected_state='ANSWERABLE'. 누락 없이 모든 핵심 항목(entity/count/value)을 vital 너깃으로 기록하고 근거 스팬을 연결하라."
+        "expected_state='ANSWERABLE'. SPEC_KO에 따라 항목마다 원자 너깃(entity/value) 1개씩 + 총개수 kind='count'(unit='개') 1개를 vital=true로 기록하고 근거 스팬을 연결하라."
     ),
     "A6": (
-        "아키타입 A6 (범위 폐쇄 부정, LCWA): 원문에 명시된 폐쇄 목록('~만 가능', '~에 한함', '총 N개', 명확한 허용/적용 목록)을 근거로, "
+        "아키타입 A6 (범위 폐쇄 부정, LCWA): 원문에 명시된 폐쇄 목록('~만 가능', '~에 한함', '총 N개', '전용', '이외 불가' 등)을 근거로, "
         "그 목록에 포함되지 않은 구체적 대상을 넣어 가능/적용 여부를 묻는 부정 질문을 작성하라. "
-        "단순 예시('~ 등')가 아닌 폐쇄 근거가 있는 스팬을 반드시 spans에 포함하고, expected_state='LCWA_NEGATIVE', "
-        "nuggets에는 kind='state', value='DISALLOWED', polarity='neg', vital=true 너깃을 포함하라."
+        "중요(보고서 G3 단서): 문서가 '예시', '예)', '예를 들어', '~ 등', '대표적'처럼 일부만 예시로 나열한 목록이면 절대 폐쇄 목록으로 쓰지 말고 "
+        "a6_is_exhaustive_list=false로 설정하라. 명백한 폐쇄 목록이 확인될 때만 a6_is_exhaustive_list=true로 두고, "
+        "폐쇄 근거 스팬을 spans에 포함하며 expected_state='LCWA_NEGATIVE', "
+        "nuggets에는 SPEC_KO에 따라 kind='state', value='DISALLOWED', polarity='neg', vital=true 너깃을 포함하라."
     ),
     "A7": (
-        "아키타입 A7 (교차 문서 충돌·개정): 제공된 서로 다른 두 구간에서 같은 대상·속성에 대해 값이 다르거나 기존 규칙이 변경·폐지된 지점을 묻는 질문을 작성하라. "
-        "expected_state='CONFLICTING_SOURCES'. 서로 다른 값/버전을 담은 스팬을 반드시 2개 이상 spans에 넣고, 양측 값을 각각 vital 너깃으로 기록하며 proof_groups에 두 스팬을 함께 묶어라."
+        "아키타입 A7 (교차 문서 충돌·개정): 제공된 두 구간이 **정확히 같은 단일 적용 대상·범위**(같은 단일 기관·대상·유형·기준 시점 또는 동일 규칙의 기존/개정 버전)에 대해 "
+        "서로 다른 값/규칙을 진술하거나 기존 규칙이 변경·폐지된 경우에만 충돌·개정 문항을 작성하라. "
+        "각 청크 헤더의 doc_title과 section을 반드시 대조하라!\n"
+        "- [진짜 충돌·개정인 경우]: a7_same_scope=true로 설정하고, a7_same_scope_reason과 scope.conditions에 "
+        "'두 스팬이 정확히 같은 단일 대상·범위(또는 개정 전/후 기준일)를 규율함을 입증하는 근거'를 구체적으로 명시하라. "
+        "expected_state='CONFLICTING_SOURCES', SPEC_KO에 따라 상충하는 두 원자 값을 각각 같은 kind의 vital 너깃 1개씩으로 작성해 서로 다른 span에 연결하라.\n"
+        "- [적용 대상/범위가 다른 경우 — 거짓 충돌 엄금!]: 같은 제도/항목이라도 서로 다른 기관·시스템·대상·직군·지역(예: A기관 vs B기관, 정규직 vs 계약직)을 "
+        "비교·대조하는 것은 절대 충돌(A7)이 아니다! 이 경우 반드시 a7_same_scope=false, expected_state='ANSWERABLE'로 설정하고 "
+        "'충돌/모순' 표현 없이 '각 대상·조건별 차이를 묻는 다중 조건 비교 질문(A3로 자동 분류됨)'으로 작성하라."
     ),
     "A8": (
         "아키타입 A8 (근접 오답 UNKNOWN): 제공된 원문의 주제·엔티티와 키워드가 겹치지만, "
@@ -899,7 +998,8 @@ _ARCH_INSTRUCTIONS: dict[str, str] = {
     ),
 }
 
-_GEN_SYS = """당신은 도메인 중립 평가 데이터셋 작성자(OntoBench-Gen)다.
+_GEN_SYS = (
+    """당신은 도메인 중립 평가 데이터셋 작성자(OntoBench-Gen)다.
 제공된 원문 발췌(청크)만 보고 평가 문항과 구조화된 정답 레코드 JSON 1건을 작성하라.
 
 공통 엄격 규칙:
@@ -907,9 +1007,12 @@ _GEN_SYS = """당신은 도메인 중립 평가 데이터셋 작성자(OntoBench
 2. 질문은 실제 업무 담당자/사용자의 자연스러운 한국어 구어·문어체로 의역해 작성하라. 원문 문구를 길게 복사하지 말라(어휘 지름길 방지).
 3. 질문에 문서 ID(D01 등), 페이지 번호, "제공된 문서에 따르면" 같은 메타 표현을 절대 쓰지 말라.
 4. spans[*].text는 반드시 해당 chunk_id 원문에서 글자 그대로 복사한 연속 부분문자열이어야 한다(생략·요약·오타 수정 금지, 8~220자 권장).
-5. nuggets는 원자적 사실 단위다. kind는 value|time|date|state|count|entity|step|text 중 하나, comparator는 eq|ge|le|range|null 중 하나, polarity는 pos|neg.
-6. 모든 nugget.span_ids와 proof_groups는 spans에 존재하는 sid만 참조하라.
-7. A8은 반드시 expected_state='UNKNOWN_ABSTAIN', nuggets=[], spans=[], proof_groups=[]로 출력하라."""
+5. 모든 nugget.span_ids와 proof_groups는 spans에 존재하는 sid만 참조하라.
+6. A8은 반드시 expected_state='UNKNOWN_ABSTAIN', nuggets=[], spans=[], proof_groups=[]로 출력하라.
+
+"""
+    + SPEC_KO
+)
 
 
 def _build_prompt(slot: CandidateSlot, chunks_by_id: dict[str, ChunkRec]) -> tuple[str, str]:
@@ -919,7 +1022,7 @@ def _build_prompt(slot: CandidateSlot, chunks_by_id: dict[str, ChunkRec]) -> tup
         ch = chunks_by_id[cid]
         sec = " > ".join(ch.section_path) if ch.section_path else "(제목 없음)"
         blocks.append(
-            f"[chunk_id: {ch.chunk_id} | doc_id: {ch.doc_id} | page: {ch.page} | kind: {ch.kind} | section: {sec}]\n"
+            f"[chunk_id: {ch.chunk_id} | doc_id: {ch.doc_id} | doc_title: {ch.doc_title} | page: {ch.page} | kind: {ch.kind} | section: {sec}]\n"
             f"{ch.text[:1600]}"
         )
     hint_line = f"\n참고 연결 신호: {slot.bridge_hint}" if slot.bridge_hint else ""
@@ -1025,13 +1128,64 @@ def _ground_and_assemble(
     if not grounded_spans:
         return None, "no_grounded_spans"
 
-    # Conditional span checks
+    # Conditional span & scope/closure checks
+    reclassified_a7_to_a3 = False
+    extra_conditions: list[str] = []
+
+    if arch == "A6":
+        if raw_item.a6_is_exhaustive_list is False:
+            return None, "a6_non_exhaustive_by_llm"
+        if any(_RE_ILLUSTRATIVE_STRICT.search(s["text"]) for s in grounded_spans):
+            return None, "a6_illustrative_list"
+        if all(is_illustrative_list(s["text"]) for s in grounded_spans):
+            return None, "a6_illustrative_list"
+
     if arch == "A7":
         distinct_texts = {" ".join(s["text"].split()) for s in grounded_spans}
         if len(grounded_spans) < 2 or len(distinct_texts) < 2:
             return None, "a7_needs_two_distinct_spans"
 
-    # Remap nugget span_ids to grounded sids
+        # Check whether grounded spans come from disjoint doc-title scopes without a revision marker
+        span_chunks = [chunks_by_id[s["chunk_id"]] for s in grounded_spans if s["chunk_id"] in chunks_by_id]
+        has_rev_text = any(_RE_REVISION_CUE.search(s["text"]) for s in grounded_spans)
+        disjoint_span_scopes = False
+        if not has_rev_text and len(span_chunks) >= 2:
+            # Disjoint if every cross-doc pair of spans has strictly disjoint doc-title scope tags
+            cross_pairs = [
+                (span_chunks[i], span_chunks[j])
+                for i in range(len(span_chunks))
+                for j in range(i + 1, len(span_chunks))
+                if span_chunks[i].doc_id != span_chunks[j].doc_id
+            ]
+            if cross_pairs and all(_has_disjoint_doc_scopes(a, b) for a, b in cross_pairs):
+                disjoint_span_scopes = True
+
+        if raw_item.a7_same_scope is False or disjoint_span_scopes:
+            # Different scopes are NOT a true conflict. Reclassify cleanly to A3 (ANSWERABLE)
+            # only when the generator framed it as a conditional comparison (not a conflict question).
+            if (
+                raw_item.a7_same_scope is False
+                and raw_item.expected_state != "CONFLICTING_SOURCES"
+                and not _RE_CONFLICT_PHRASE.search(question)
+            ):
+                arch = "A3"
+                reclassified_a7_to_a3 = True
+                reason_txt = (raw_item.a7_same_scope_reason or "적용 범위 상이").strip()
+                extra_conditions.append(f"범위분리(A7->A3): {reason_txt}")
+            else:
+                return None, ("a7_disjoint_doc_scope" if disjoint_span_scopes else "a7_different_scope_dropped")
+        else:
+            if raw_item.a7_same_scope is not True:
+                return None, "a7_missing_same_scope_confirm"
+            reason_txt = (raw_item.a7_same_scope_reason or "").strip()
+            if len(reason_txt) < 6:
+                return None, "a7_missing_same_scope_reason"
+            scope_blob = " ".join([reason_txt] + list(raw_item.scope.conditions or []))
+            if not has_rev_text and _RE_DIFF_SCOPE_ADMISSION.search(scope_blob):
+                return None, "a7_different_scope_in_reason"
+            extra_conditions.append(f"동일범위근거: {reason_txt}")
+
+    # Remap & normalize nugget values per SPEC_KO
     valid_sids = {s["sid"] for s in grounded_spans}
     grounded_nuggets: list[dict[str, Any]] = []
     for n in raw_item.nuggets:
@@ -1043,14 +1197,31 @@ def _ground_and_assemble(
         val = (n.value or "").strip()
         if not val:
             continue
+        kind = n.kind
+        pol = n.polarity
+        unit = n.unit if n.unit else None
+        if kind in ("value", "count"):
+            no_comma = val.replace(",", "")
+            if re.fullmatch(r"-?\d+(?:\.\d+)?", no_comma):
+                val = no_comma
+            if kind == "count" and not unit:
+                unit = "개"
+        elif kind == "state":
+            up = val.upper()
+            if up in ("ALLOWED", "DISALLOWED", "CONFLICT", "UNKNOWN"):
+                val = up
+                if up == "DISALLOWED":
+                    pol = "neg"
+                elif up == "ALLOWED":
+                    pol = "pos"
         nid = f"n{len(grounded_nuggets) + 1}"
         grounded_nuggets.append({
             "nid": nid,
-            "kind": n.kind,
+            "kind": kind,
             "value": val,
-            "unit": n.unit if n.unit else None,
+            "unit": unit,
             "comparator": n.comparator,
-            "polarity": n.polarity,
+            "polarity": pol,
             "vital": bool(n.vital),
             "span_ids": mapped_sids,
         })
@@ -1061,6 +1232,10 @@ def _ground_and_assemble(
         return None, "a7_needs_distinct_nugget_values"
     if not any(n["vital"] for n in grounded_nuggets):
         grounded_nuggets[0]["vital"] = True
+
+    # A2 parent/answer entity leakage check: answer entity string must not appear in question
+    if arch == "A2" and _a2_leaked_entities(question, grounded_nuggets):
+        return None, "a2_answer_entity_in_question"
 
     # Remap proof_groups
     proof_groups: list[list[str]] = []
@@ -1074,6 +1249,14 @@ def _ground_and_assemble(
     if arch == "A7" and all(len(g) < 2 for g in proof_groups):
         proof_groups = [[s["sid"] for s in grounded_spans]]
 
+    scope_dict = raw_item.scope.model_dump()
+    if extra_conditions:
+        conds = list(scope_dict.get("conditions") or [])
+        for ec in extra_conditions:
+            if ec not in conds:
+                conds.append(ec)
+        scope_dict["conditions"] = conds
+
     # Normalize expected_state per archetype
     expected_state = raw_item.expected_state
     if arch == "A6":
@@ -1082,8 +1265,9 @@ def _ground_and_assemble(
         expected_state = "CONFLICTING_SOURCES"
     elif arch in ("A1", "A2", "A4", "A5"):
         expected_state = "ANSWERABLE"
-    elif arch == "A3" and expected_state not in ("ANSWERABLE", "PARTIAL_CONSTRAINT_VIOLATION"):
-        expected_state = "ANSWERABLE"
+    elif arch == "A3":
+        if reclassified_a7_to_a3 or expected_state not in ("ANSWERABLE", "PARTIAL_CONSTRAINT_VIOLATION"):
+            expected_state = "ANSWERABLE"
 
     # Sanity check: every sid referenced in nuggets/proof_groups exists
     for n in grounded_nuggets:
@@ -1104,7 +1288,7 @@ def _ground_and_assemble(
         "qid": qid,
         "archetype": arch,
         "question": question,
-        "scope": raw_item.scope.model_dump(),
+        "scope": scope_dict,
         "expected_state": expected_state,
         "reference_answer": (raw_item.reference_answer or "").strip(),
         "nuggets": grounded_nuggets,
@@ -1206,6 +1390,24 @@ def generate(
         except Exception as exc:
             return slot, None, p_sha1, type(exc).__name__
 
+    def _rewrite_a2(
+        slot: CandidateSlot,
+        orig_item: _LLMGeneratedItem,
+        leaked: list[str],
+    ) -> tuple[_LLMGeneratedItem | None, str]:
+        sys_p, usr_p = _build_prompt(slot, chunks_by_id)
+        fix_usr = (
+            usr_p
+            + f"\n\n[다시 쓰기 요청] 이전 질문({orig_item.question!r})에 정답 entity/범주 문자열 {leaked} 이(가) 그대로 노출되었습니다. "
+            "정답 문자열과 상위 범주명을 질문에서 완전히 제거(마스킹)하고 하위 항목·구체적 행위 중심으로 자연스럽게 다시 작성하라. "
+            "스팬과 너깃은 SPEC_KO 규칙을 그대로 유지하라."
+        )
+        p_sha1 = hashlib.sha1(f"{sys_p}\x1e{fix_usr}".encode("utf-8")).hexdigest()
+        try:
+            return llm.complete_json(sys_p, fix_usr, _LLMGeneratedItem, max_tokens=2000), p_sha1
+        except Exception:
+            return None, p_sha1
+
     # Process primary slots in parallel (deterministic order preserved), then backfill if needed
     max_workers = max(1, min(int(getattr(llm, "concurrency", 4)), 6))
 
@@ -1225,10 +1427,6 @@ def generate(
                 llm_errors += 1
                 drop_reasons[f"llm_error:{err}"] += 1
                 continue
-            q_norm = re.sub(r"\s+", "", item.question or "").lower()
-            if q_norm in seen_questions:
-                drop_reasons["duplicate_question"] += 1
-                continue
             qid = f"Q{len(accepted) + 1:04d}"
             rec, reason = _ground_and_assemble(
                 qid,
@@ -1239,8 +1437,25 @@ def generate(
                 prompt_sha1=p_sha1,
                 bm25=bm25,
             )
+            if rec is None and reason == "a2_answer_entity_in_question":
+                leaked = _a2_leaked_entities(item.question, [n.model_dump() for n in item.nuggets])
+                rewritten, rw_sha1 = _rewrite_a2(slot, item, leaked)
+                if rewritten is not None:
+                    rec, reason = _ground_and_assemble(
+                        qid,
+                        slot,
+                        rewritten,
+                        chunks_by_id,
+                        model_tag=model_tag,
+                        prompt_sha1=rw_sha1,
+                        bm25=bm25,
+                    )
             if rec is None:
                 drop_reasons[reason or "grounding_failed"] += 1
+                continue
+            q_norm = re.sub(r"\s+", "", rec["question"]).lower()
+            if q_norm in seen_questions:
+                drop_reasons["duplicate_question"] += 1
                 continue
             seen_questions.add(q_norm)
             accepted.append(rec)

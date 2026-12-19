@@ -10,18 +10,25 @@ import pytest
 
 import kms.eval_v2.generate as gen_mod
 from kms.eval_v2.corpus import build_raw_corpus
+from kms.eval_v2.nugget_spec import SPEC_KO
 from kms.eval_v2.generate import (
     ARCHETYPES,
     BM25Index,
+    CandidateSlot,
     ChunkRec,
+    _GEN_SYS,
     _LLMGeneratedItem,
     _LLMScope,
     _LLMSpan,
     _LLMNugget,
+    _a2_leaked_entities,
+    _ground_and_assemble,
+    _has_disjoint_doc_scopes,
     build_bridge_graph,
     compute_target,
     detect_anchors,
     generate,
+    is_illustrative_list,
     load_corpus_chunks,
     locate_span,
     plan_archetype_quotas,
@@ -156,6 +163,7 @@ class _FakeGeneratorLLM:
                 nuggets=[_LLMNugget(nid="n1", kind="state", value="DISALLOWED", polarity="neg", vital=True, span_ids=["s1"])],
                 spans=[_LLMSpan(sid="s1", chunk_id=c0_id, text=q0)],
                 proof_groups=[["s1"]],
+                a6_is_exhaustive_list=True,
             )
 
         if arch == "A7":
@@ -178,6 +186,8 @@ class _FakeGeneratorLLM:
                     _LLMSpan(sid="s2", chunk_id=c1_id, text=q1),
                 ],
                 proof_groups=[["s1", "s2"]],
+                a7_same_scope=True,
+                a7_same_scope_reason="두 구간 모두 근속 1년 이상 직원의 기본 연차유급휴가 부여 일수 규정을 다룸(기존 15일 vs 2026년 개정 17일)",
             )
 
         # A1..A5
@@ -328,6 +338,7 @@ def test_generate_end_to_end_contract_and_backfill(monkeypatch, tmp_path):
             assert rec["expected_state"] == "CONFLICTING_SOURCES"
             assert len(rec["spans"]) >= 2
             assert len({s["text"] for s in rec["spans"]}) >= 2
+            assert any(c.startswith("동일범위근거:") for c in rec["scope"]["conditions"])
             assert rec["neg_certificate"] == []
         else:
             assert len(rec["spans"]) >= 1
@@ -338,3 +349,217 @@ def test_generate_end_to_end_contract_and_backfill(monkeypatch, tmp_path):
             assert all(sid in sids for sid in n["span_ids"])
         for pg in rec["proof_groups"]:
             assert all(sid in sids for sid in pg)
+
+
+# ───────── 5. A7 same-scope gate & A6 illustrative-list rejection ─────────
+def test_a7_same_scope_gate_reclassifies_or_drops_false_conflicts():
+    c_reg = ChunkRec("R01:p001:001", "R01", "인사규정(정규직)", 1, 1, "paragraph", ("연차",), "근속 1년 이상 직원은 연차 15일을 부여한다.")
+    c_con = ChunkRec("R02:p001:001", "R02", "인사규정(계약직)", 1, 1, "paragraph", ("연차",), "근속 1년 이상 직원은 연차 11일을 부여한다.")
+    c_rev = ChunkRec("R03:p001:001", "R03", "인사규정_통합(정규직,계약직)", 1, 1, "paragraph", ("연차",), "정규직 근속 1년 이상 직원은 연차 17일을 부여한다.")
+    chunks_by_id = {c.chunk_id: c for c in (c_reg, c_con, c_rev)}
+    bm25 = BM25Index(list(chunks_by_id.values()))
+
+    # Disjoint doc-title scopes detected
+    assert _has_disjoint_doc_scopes(c_reg, c_con) is True
+    assert _has_disjoint_doc_scopes(c_reg, c_rev) is False
+
+    # Case A: LLM falsely asserts same_scope=True across disjoint scopes (정규직 vs 계약직) -> DROPPED
+    slot_disjoint = CandidateSlot("A7", "R01", c_reg.chunk_id, "quantity_time", [c_reg.chunk_id, c_con.chunk_id])
+    bad_conflict = _LLMGeneratedItem(
+        question="근속 1년 이상 직원의 연차가 15일인지 11일인지 규정이 서로 다른가요?",
+        scope=_LLMScope(subject="직원", predicate="연차"),
+        expected_state="CONFLICTING_SOURCES",
+        reference_answer="15일과 11일로 충돌합니다.",
+        nuggets=[
+            _LLMNugget(nid="n1", kind="value", value="15", unit="일", span_ids=["s1"]),
+            _LLMNugget(nid="n2", kind="value", value="11", unit="일", span_ids=["s2"]),
+        ],
+        spans=[
+            _LLMSpan(sid="s1", chunk_id=c_reg.chunk_id, text="연차 15일을 부여한다"),
+            _LLMSpan(sid="s2", chunk_id=c_con.chunk_id, text="연차 11일을 부여한다"),
+        ],
+        proof_groups=[["s1", "s2"]],
+        a7_same_scope=True,
+        a7_same_scope_reason="둘 다 근속 1년 이상 직원 연차",
+    )
+    rec, reason = _ground_and_assemble("Q0001", slot_disjoint, bad_conflict, chunks_by_id, model_tag="m", prompt_sha1="h", bm25=bm25)
+    assert rec is None and reason == "a7_disjoint_doc_scope"
+
+    # Case B: LLM recognizes different scopes (a7_same_scope=False, ANSWERABLE, conditional question) -> reclassified to A3
+    reclass_item = _LLMGeneratedItem(
+        question="근속 1년 이상인 경우 정규직과 계약직에게 각각 며칠의 연차가 부여되나요?",
+        scope=_LLMScope(subject="근속 1년 이상 직원", predicate="연차 일수", conditions=["정규직/계약직 구분"]),
+        expected_state="ANSWERABLE",
+        reference_answer="정규직은 15일, 계약직은 11일입니다.",
+        nuggets=[
+            _LLMNugget(nid="n1", kind="value", value="15", unit="일", span_ids=["s1"]),
+            _LLMNugget(nid="n2", kind="value", value="11", unit="일", span_ids=["s2"]),
+        ],
+        spans=[
+            _LLMSpan(sid="s1", chunk_id=c_reg.chunk_id, text="연차 15일을 부여한다"),
+            _LLMSpan(sid="s2", chunk_id=c_con.chunk_id, text="연차 11일을 부여한다"),
+        ],
+        proof_groups=[["s1", "s2"]],
+        a7_same_scope=False,
+        a7_same_scope_reason="정규직과 계약직으로 적용 대상이 다름",
+    )
+    rec_a3, reason_a3 = _ground_and_assemble("Q0002", slot_disjoint, reclass_item, chunks_by_id, model_tag="m", prompt_sha1="h", bm25=bm25)
+    assert reason_a3 is None and rec_a3 is not None
+    assert rec_a3["archetype"] == "A3"
+    assert rec_a3["expected_state"] == "ANSWERABLE"
+    assert any("범위분리(A7->A3)" in c for c in rec_a3["scope"]["conditions"])
+
+    # Case C: True same-scope conflict (정규직 in R01 vs 정규직 in R03) WITHOUT reason -> DROPPED
+    slot_same = CandidateSlot("A7", "R01", c_reg.chunk_id, "quantity_time", [c_reg.chunk_id, c_rev.chunk_id])
+    no_reason = bad_conflict.model_copy(
+        update={
+            "spans": [
+                _LLMSpan(sid="s1", chunk_id=c_reg.chunk_id, text="연차 15일을 부여한다"),
+                _LLMSpan(sid="s2", chunk_id=c_rev.chunk_id, text="연차 17일을 부여한다"),
+            ],
+            "nuggets": [
+                _LLMNugget(nid="n1", kind="value", value="15", unit="일", span_ids=["s1"]),
+                _LLMNugget(nid="n2", kind="value", value="17", unit="일", span_ids=["s2"]),
+            ],
+            "a7_same_scope": True,
+            "a7_same_scope_reason": "",
+        }
+    )
+    rec_nr, reason_nr = _ground_and_assemble("Q0003", slot_same, no_reason, chunks_by_id, model_tag="m", prompt_sha1="h", bm25=bm25)
+    assert rec_nr is None and reason_nr == "a7_missing_same_scope_reason"
+
+    # Case D: True same-scope conflict WITH reason -> ACCEPTED and reason recorded in scope.conditions
+    valid_a7 = no_reason.model_copy(update={"a7_same_scope_reason": "두 문서 모두 정규직 근속 1년 이상 기본 연차를 규정함"})
+    rec_ok, reason_ok = _ground_and_assemble("Q0004", slot_same, valid_a7, chunks_by_id, model_tag="m", prompt_sha1="h", bm25=bm25)
+    assert reason_ok is None and rec_ok is not None
+    assert rec_ok["archetype"] == "A7"
+    assert rec_ok["expected_state"] == "CONFLICTING_SOURCES"
+    assert any("동일범위근거:" in c for c in rec_ok["scope"]["conditions"])
+
+
+def test_bridge_graph_skips_disjoint_doc_scope_tension_edges():
+    c1 = ChunkRec("R01:p001:001", "R01", "인사규정(정규직)", 1, 1, "paragraph", ("연차유급휴가",), "근속 1년 이상 직원은 기본 연차유급휴가 15일을 부여한다.")
+    c2 = ChunkRec("R02:p001:001", "R02", "인사규정(계약직)", 1, 1, "paragraph", ("연차유급휴가",), "근속 1년 이상 직원은 기본 연차유급휴가 11일을 부여한다.")
+    c3 = ChunkRec("R03:p001:001", "R03", "인사규정(정규직,계약직)", 1, 1, "paragraph", ("연차유급휴가",), "근속 1년 이상 직원은 기본 연차유급휴가 17일을 부여한다.")
+    chunks = [c1, c2, c3]
+    anchors = detect_anchors(chunks)
+    graph = build_bridge_graph(chunks, anchors)
+
+    t_c1_c2 = [e for e in graph.get(c1.chunk_id, []) if e.dst == c2.chunk_id and e.edge_type == "tension"]
+    t_c1_c3 = [e for e in graph.get(c1.chunk_id, []) if e.dst == c3.chunk_id and e.edge_type == "tension"]
+    assert not t_c1_c2, "Disjoint doc scopes (정규직 vs 계약직) must not produce a tension edge"
+    assert t_c1_c3, "Overlapping doc scopes (정규직 vs 정규직,계약직) should still produce a tension edge"
+
+
+def test_a6_rejects_illustrative_example_lists():
+    assert is_illustrative_list("예시) 복리후생 항목: 건강검진, 학자금") is True
+    assert is_illustrative_list("지원 항목은 항공료, 이사비 등이 포함된다.") is True
+    assert is_illustrative_list("유급 경조휴가 대상은 총 4개(본인결혼, 자녀출산, 부모상, 조부모상)에 한함.") is False
+
+    c_ex = ChunkRec("H01:p001:001", "H01", "복리후생", 1, 1, "paragraph", ("지원",), "예시) 지원 대상은 건강검진, 학자금, 경조금 등이다.")
+    c_cl = ChunkRec("H01:p001:002", "H01", "복리후생", 1, 2, "paragraph", ("경조",), "유급 경조휴가 대상은 총 4개(본인결혼, 자녀출산, 부모상, 조부모상)에 한함.")
+    chunks_by_id = {c_ex.chunk_id: c_ex, c_cl.chunk_id: c_cl}
+    bm25 = BM25Index([c_ex, c_cl])
+
+    # Illustrative example list -> DROPPED even if LLM claims exhaustive=True
+    slot_ex = CandidateSlot("A6", "H01", c_ex.chunk_id, "closure_list", [c_ex.chunk_id])
+    ex_item = _LLMGeneratedItem(
+        question="어학비 지원도 복리후생 대상에 해당하나요?",
+        scope=_LLMScope(subject="어학비", predicate="복리후생 대상 여부"),
+        expected_state="LCWA_NEGATIVE",
+        reference_answer="불가합니다.",
+        nuggets=[_LLMNugget(nid="n1", kind="state", value="DISALLOWED", polarity="neg", span_ids=["s1"])],
+        spans=[_LLMSpan(sid="s1", chunk_id=c_ex.chunk_id, text="예시) 지원 대상은 건강검진, 학자금, 경조금 등이다.")],
+        proof_groups=[["s1"]],
+        a6_is_exhaustive_list=True,
+    )
+    rec_ex, reason_ex = _ground_and_assemble("Q0010", slot_ex, ex_item, chunks_by_id, model_tag="m", prompt_sha1="h", bm25=bm25)
+    assert rec_ex is None and reason_ex == "a6_illustrative_list"
+
+    # LLM flags a6_is_exhaustive_list=False -> DROPPED
+    slot_cl = CandidateSlot("A6", "H01", c_cl.chunk_id, "closure_list", [c_cl.chunk_id])
+    non_ex_item = ex_item.model_copy(
+        update={
+            "spans": [_LLMSpan(sid="s1", chunk_id=c_cl.chunk_id, text="유급 경조휴가 대상은 총 4개(본인결혼, 자녀출산, 부모상, 조부모상)에 한함.")],
+            "a6_is_exhaustive_list": False,
+        }
+    )
+    rec_ne, reason_ne = _ground_and_assemble("Q0011", slot_cl, non_ex_item, chunks_by_id, model_tag="m", prompt_sha1="h", bm25=bm25)
+    assert rec_ne is None and reason_ne == "a6_non_exhaustive_by_llm"
+
+    # True closed list with a6_is_exhaustive_list=True -> ACCEPTED
+    ok_item = non_ex_item.model_copy(update={"a6_is_exhaustive_list": True})
+    rec_ok, reason_ok = _ground_and_assemble("Q0012", slot_cl, ok_item, chunks_by_id, model_tag="m", prompt_sha1="h", bm25=bm25)
+    assert reason_ok is None and rec_ok is not None
+    assert rec_ok["archetype"] == "A6" and rec_ok["expected_state"] == "LCWA_NEGATIVE"
+
+
+def test_spec_ko_embedded_and_a2_entity_leak_guard_and_a7_reason_guard():
+    # 1) Shared SPEC_KO from nugget_spec is embedded verbatim in generator system prompt
+    assert SPEC_KO in _GEN_SYS
+
+    # 2) A2 answer entity leakage into question is detected & rejected
+    c_hier = ChunkRec(
+        "H01:p001:002",
+        "H01",
+        "취업규칙",
+        1,
+        1,
+        "paragraph",
+        ("특별휴가",),
+        "특별휴가에 속하는 유형: 출산휴가, 배우자출산휴가. 특별휴가는 유급으로 처리한다.",
+    )
+    chunks_by_id = {c_hier.chunk_id: c_hier}
+    bm25 = BM25Index([c_hier])
+    slot_a2 = CandidateSlot("A2", "H01", c_hier.chunk_id, "hierarchy", [c_hier.chunk_id])
+
+    leaked_a2 = _LLMGeneratedItem(
+        question="특별휴가에 속하는 출산휴가는 어떤 휴가 범주에 들어가나요?",
+        scope=_LLMScope(subject="출산휴가", predicate="상위 범주"),
+        expected_state="ANSWERABLE",
+        reference_answer="특별휴가입니다.",
+        nuggets=[_LLMNugget(nid="n1", kind="entity", value="특별휴가", vital=True, span_ids=["s1"])],
+        spans=[_LLMSpan(sid="s1", chunk_id=c_hier.chunk_id, text="특별휴가에 속하는 유형: 출산휴가")],
+        proof_groups=[["s1"]],
+    )
+    assert _a2_leaked_entities(leaked_a2.question, [n.model_dump() for n in leaked_a2.nuggets]) == ["특별휴가"]
+    rec_leak, r_leak = _ground_and_assemble("Q0020", slot_a2, leaked_a2, chunks_by_id, model_tag="m", prompt_sha1="h", bm25=bm25)
+    assert rec_leak is None and r_leak == "a2_answer_entity_in_question"
+
+    # Properly masked A2 (parent category name omitted from question) passes
+    masked_a2 = leaked_a2.model_copy(
+        update={"question": "출산휴가와 배우자출산휴가는 취업규칙상 어떤 상위 휴가 범주로 분류되나요?"}
+    )
+    rec_ok, r_ok = _ground_and_assemble("Q0021", slot_a2, masked_a2, chunks_by_id, model_tag="m", prompt_sha1="h", bm25=bm25)
+    assert r_ok is None and rec_ok is not None and rec_ok["archetype"] == "A2"
+
+    # 3) A7 self-contradictory reason ("서로 다른 시스템에 대해 대조") is rejected even if doc_title has no paren tags
+    c_a = ChunkRec("X01:p001:001", "X01", "업무가이드_1", 1, 1, "paragraph", ("조치",), "발동 시 2분간 단일가매매 실시")
+    c_b = ChunkRec("X02:p001:001", "X02", "업무가이드_2", 1, 1, "paragraph", ("조치",), "발동 시 2분간 거래정지 실시")
+    slot_a7 = CandidateSlot("A7", "X01", c_a.chunk_id, "quantity_time", [c_a.chunk_id, c_b.chunk_id])
+    bad_reason = _LLMGeneratedItem(
+        question="발동 시 조치가 서로 다른가요?",
+        scope=_LLMScope(subject="조치", predicate="발동 조치"),
+        expected_state="CONFLICTING_SOURCES",
+        reference_answer="단일가매매와 거래정지로 다릅니다.",
+        nuggets=[
+            _LLMNugget(nid="n1", kind="entity", value="단일가매매", span_ids=["s1"]),
+            _LLMNugget(nid="n2", kind="entity", value="거래정지", span_ids=["s2"]),
+        ],
+        spans=[
+            _LLMSpan(sid="s1", chunk_id=c_a.chunk_id, text="2분간 단일가매매 실시"),
+            _LLMSpan(sid="s2", chunk_id=c_b.chunk_id, text="2분간 거래정지 실시"),
+        ],
+        proof_groups=[["s1", "s2"]],
+        a7_same_scope=True,
+        a7_same_scope_reason="동일한 제도를 서로 다른 시스템에 대해 대조하는 범위다.",
+    )
+    rec_br, r_br = _ground_and_assemble(
+        "Q0022", slot_a7, bad_reason, {c_a.chunk_id: c_a, c_b.chunk_id: c_b}, model_tag="m", prompt_sha1="h", bm25=bm25
+    )
+    assert rec_br is None and r_br == "a7_different_scope_in_reason"
+
+    # 4) Disjoint doc-title scopes caught even when one chunk has a comparison footnote mentioning the other tag
+    c_reg = ChunkRec("R01:p001:001", "R01", "인사규정(정규직)", 1, 1, "paragraph", ("연차",), "연차 15일 부여")
+    c_con = ChunkRec("R02:p001:001", "R02", "인사규정(계약직)", 1, 1, "paragraph", ("연차",), "연차 11일 부여 (참고: 정규직은 15일)")
+    assert _has_disjoint_doc_scopes(c_reg, c_con) is True
