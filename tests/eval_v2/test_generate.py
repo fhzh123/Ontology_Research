@@ -33,6 +33,7 @@ from kms.eval_v2.generate import (
     locate_span,
     plan_archetype_quotas,
     plan_doc_quotas,
+    validate_nugget_format,
 )
 
 
@@ -563,3 +564,110 @@ def test_spec_ko_embedded_and_a2_entity_leak_guard_and_a7_reason_guard():
     c_reg = ChunkRec("R01:p001:001", "R01", "인사규정(정규직)", 1, 1, "paragraph", ("연차",), "연차 15일 부여")
     c_con = ChunkRec("R02:p001:001", "R02", "인사규정(계약직)", 1, 1, "paragraph", ("연차",), "연차 11일 부여 (참고: 정규직은 15일)")
     assert _has_disjoint_doc_scopes(c_reg, c_con) is True
+
+
+def test_a2_rejects_tautological_pseudo_category_and_ungrounded_entity():
+    c_ord = ChunkRec(
+        "H01:p002:001",
+        "H01",
+        "휴가규정",
+        2,
+        1,
+        "paragraph",
+        ("특별휴가",),
+        "출산휴가와 병가는 사전 변경 신청이 불가능하며 취소 후 재신청해야 한다.",
+    )
+    chunks_by_id = {c_ord.chunk_id: c_ord}
+    bm25 = BM25Index([c_ord])
+    slot_a2 = CandidateSlot("A2", "H01", c_ord.chunk_id, "hierarchy", [c_ord.chunk_id])
+
+    # Tautology / pseudo-category restating the question ("변경 신청이 불가능한 휴가")
+    taut = _LLMGeneratedItem(
+        question="출산휴가와 병가처럼 사전 변경 신청이 안 되는 휴가들은 어느 범주에 속하나요?",
+        scope=_LLMScope(subject="출산휴가·병가", predicate="범주"),
+        expected_state="ANSWERABLE",
+        reference_answer="변경 신청이 불가능한 휴가입니다.",
+        nuggets=[_LLMNugget(nid="n1", kind="entity", value="변경이 불가능한 휴가", vital=True, span_ids=["s1"])],
+        spans=[_LLMSpan(sid="s1", chunk_id=c_ord.chunk_id, text="출산휴가와 병가는 사전 변경 신청이 불가능하며")],
+        proof_groups=[["s1"]],
+    )
+    rec, reason = _ground_and_assemble("Q0030", slot_a2, taut, chunks_by_id, model_tag="m", prompt_sha1="h", bm25=bm25)
+    assert rec is None and reason in ("a2_pseudo_category_entity", "a2_entity_restates_question")
+
+    # Invented category not present anywhere in source chunk or section_path
+    invented = taut.model_copy(
+        update={
+            "question": "출산휴가는 사규상 어떤 상위 휴가군에 들어가나요?",
+            "nuggets": [_LLMNugget(nid="n1", kind="entity", value="장기보상군", vital=True, span_ids=["s1"])],
+        }
+    )
+    rec2, reason2 = _ground_and_assemble("Q0031", slot_a2, invented, chunks_by_id, model_tag="m", prompt_sha1="h", bm25=bm25)
+    assert rec2 is None and reason2 == "a2_entity_not_explicit_in_source"
+
+
+def test_nugget_format_validator_and_one_shot_retry_and_question_cap(monkeypatch, tmp_path):
+    # Direct SPEC_KO format checks
+    assert validate_nugget_format({"kind": "value", "value": "0.015"}) is None
+    assert validate_nugget_format({"kind": "value", "value": "ELW"}) is not None
+    assert validate_nugget_format({"kind": "count", "value": "4"}) is None
+    assert validate_nugget_format({"kind": "count", "value": "4개"}) is not None
+    assert validate_nugget_format({"kind": "time", "value": "08:00-08:50"}) is None
+    assert validate_nugget_format({"kind": "time", "value": "20시10분이후"}) is not None
+    assert validate_nugget_format({"kind": "date", "value": "2026-01-01"}) is None
+    assert validate_nugget_format({"kind": "date", "value": "25.03.04"}) is not None
+    assert validate_nugget_format({"kind": "state", "value": "DISALLOWED"}) is None
+    assert validate_nugget_format({"kind": "state", "value": "불가"}) is not None
+    assert validate_nugget_format({"kind": "entity", "value": "체결X"}) is not None
+    assert validate_nugget_format({"kind": "step", "value": "주문접수"}) is None
+    assert validate_nugget_format({"kind": "step", "value": "이것은 열다섯 글자를 초과하는 매우 긴 단계 설명입니다."}) is not None
+
+    # 1-2 vital nugget cap for A1 (rejected) vs A3/A5 (exempt)
+    c1 = ChunkRec("H01:p001:001", "H01", "사규", 1, 1, "paragraph", ("기준",), "연차 15일, 경조금 100만원, 휴가 5일 부여한다.")
+    c_map = {c1.chunk_id: c1}
+    bm25 = BM25Index([c1])
+    many_nugs = [
+        _LLMNugget(nid="n1", kind="value", value="15", unit="일", span_ids=["s1"]),
+        _LLMNugget(nid="n2", kind="value", value="100", unit="만원", span_ids=["s1"]),
+        _LLMNugget(nid="n3", kind="value", value="5", unit="일", span_ids=["s1"]),
+    ]
+    item_many = _LLMGeneratedItem(
+        question="연차와 경조금과 휴가 일수는 각각 얼마인가요?",
+        scope=_LLMScope(subject="직원", predicate="기준"),
+        expected_state="ANSWERABLE",
+        reference_answer="15일, 100만원, 5일",
+        nuggets=many_nugs,
+        spans=[_LLMSpan(sid="s1", chunk_id=c1.chunk_id, text="연차 15일, 경조금 100만원, 휴가 5일")],
+        proof_groups=[["s1"]],
+    )
+    rec_a1, r_a1 = _ground_and_assemble("Q0040", CandidateSlot("A1", "H01", c1.chunk_id, "quantity_time", [c1.chunk_id]), item_many, c_map, model_tag="m", prompt_sha1="h", bm25=bm25)
+    assert rec_a1 is None and r_a1 == "too_many_vital_nuggets"
+    rec_a3, r_a3 = _ground_and_assemble("Q0041", CandidateSlot("A3", "H01", c1.chunk_id, "quantity_time", [c1.chunk_id]), item_many, c_map, model_tag="m", prompt_sha1="h", bm25=bm25)
+    assert r_a3 is None and rec_a3 is not None and rec_a3["archetype"] == "A3"
+    rec_a5, r_a5 = _ground_and_assemble("Q0042", CandidateSlot("A5", "H01", c1.chunk_id, "closure_list", [c1.chunk_id]), item_many, c_map, model_tag="m", prompt_sha1="h", bm25=bm25)
+    assert r_a5 is None and rec_a5 is not None and rec_a5["archetype"] == "A5"
+
+    # End-to-end 1-shot retry on format error (value='BAD_TEXT' -> fixed to '15' on retry)
+    raw = _build_hr_corpus_db(tmp_path)
+
+    class _RetryFormatLLM(_FakeGeneratorLLM):
+        def __init__(self):
+            super().__init__()
+            self.saw_retry = False
+
+        def complete_json(self, system: str, user: str, model, **kwargs):
+            if "[다시 쓰기 요청]" in user:
+                self.saw_retry = True
+                return super().complete_json(system, user, model, **kwargs)
+            res = super().complete_json(system, user, model, **kwargs)
+            if self.calls == 1 and res.nuggets:
+                # Inject a SPEC_KO violation on first call: kind='value' with non-numeric text
+                res.nuggets[0].kind = "value"
+                res.nuggets[0].value = "NON_NUMERIC"
+            return res
+
+    retry_llm = _RetryFormatLLM()
+    monkeypatch.setattr(gen_mod, "get_role_llm", lambda role: retry_llm)
+    out_jsonl = tmp_path / "retry_candidates.jsonl"
+    stats = generate(raw, out_jsonl, target=1, seed=0, max_candidates=4)
+    assert retry_llm.saw_retry is True
+    assert stats["generated"] == 4
