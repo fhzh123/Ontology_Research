@@ -19,3 +19,9 @@ def test_vital_bijection_ignores_extras_but_needs_all_vital():
     assert ok
     ok, _ = match_vital(ref, [{"kind": "step", "value": "주문접수"}])
     assert not ok
+
+
+def test_unit_and_comparator_conflicts():
+    assert not same({"kind": "value", "value": "0.015", "unit": "%"}, {"kind": "value", "value": "0.015", "unit": "원"})
+    assert same({"kind": "value", "value": "30", "unit": "초"}, {"kind": "value", "value": "30"})
+    assert not same({"kind": "value", "value": "20", "comparator": "ge"}, {"kind": "value", "value": "20", "comparator": "le"})

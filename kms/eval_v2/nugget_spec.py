@@ -83,6 +83,12 @@ def same(a: dict, b: dict, text_threshold: float = 0.5) -> bool:
     """Two nuggets express the same atom. Typed kinds: exact after normalization.
     Text kinds (entity/step/text): containment or char-bigram Dice >= threshold."""
     ka, kb = canon(a), canon(b)
+    ua, ub = norm_text(a.get("unit") or ""), norm_text(b.get("unit") or "")
+    if ua and ub and ua != ub:          # both state a unit: they must agree
+        return False
+    ca, cb = a.get("comparator"), b.get("comparator")
+    if ca and cb and ca != cb and {ca, cb} != {"eq", "range"}:   # null = unspecified
+        return False
     if ka[0] != "text" or kb[0] != "text":
         if ka[0] == kb[0]:
             return ka[1] is not None and ka[1:] == kb[1:]
