@@ -42,3 +42,9 @@ lookup 8, time 8, numeric 12, procedure 6, negative 8, compare 8, conflict 3, un
 - `run_eval`은 문항별 `latency_ms`(answer_fn 벽시계), `within_3s`(3000ms, 예외는 실패), `llm_calls`(trace에 키가 있을 때만)와 요약 p50/p95·3초 이내 비율을 붙인다. 규칙 채점과 LLM 판정 시간은 시계 밖이다.
 - `kms/eval/compare.py`의 `compare({"v1", "v2", "company"})`가 같은 문항으로 표를 만들고 `out/eval/compare.json`·`compare.html`에 쓴다. 사내 시스템은 `HttpAnswerer(url, request_fields, response_fields)`. 엔드포인트는 호출자가 나중에 넣는다. 클라이언트 timeout 기본 30초는 전송 한계이고 3초 SLA가 아니다.
 - 회귀 게이트는 v1 LLM 정답 36개(`kms/eval/frozen_v1_ids.json`). `out/v1_full/eval/eval_result.json`이 있으면 그 파일의 `llm_correct == true`를 우선한다. 하나라도 빠지거나 `llm_correct`가 거짓이거나 판정 비트가 없으면 실패다. 규칙 통과 19/58은 게이트가 아니다.
+
+## EVAL2 러너·집계
+- `kms/eval_v2/systems.py`: `run_system(system, regime, dataset_path, out_dir, *, db_path=None, answer_fn=None, limit=None, resume=True)`. v1은 v1_full, v2·rag는 v2_full을 읽기 전용으로 연다. Offline은 `KMS_V2_DEADLINE_S=60`, Online은 2.7. v1은 한 번 답하고 다른 체제로 복사한다. 답변 캐시는 `out_dir/cache/<system>_<regime>` 콜드 디렉터리. 재실행은 이미 있는 qid를 건너뛴다. 사내 시스템은 `HttpSystem(url, field_map)`을 `answer_fn`으로 넘긴다.
+- `kms/eval_v2/aggregate.py`: judged·runs·attribution을 모아 `results.json`. `calibration`은 `미보정`. ΔOnto는 체제별로 `v2_minus_rag`, `v1_minus_rag`. 전이 `left_vs_right`의 `0_to_1`은 right가 실패하고 left가 통과한 qid. 군집은 첫 스팬 `doc_id`, 없으면 첫 `neg_certificate` 청크의 문서 접두.
+- 전체 100문항 실행은 Manager만 한다. 이 워크트리에는 `out/v1_full`·`out/v2_full`이 없어 호출 시 Manager DB 경로를 넘긴다.
+- 소규모 시험: 단위 테스트와 Manager 읽기 전용 DB에서 문항 1개 × v1/v2/rag Offline. 세 응답 모두 status OK, DB mtime 불변.
