@@ -18,6 +18,7 @@ from typing import Literal
 from pydantic import BaseModel, create_model
 
 from .corpus import open_corpus
+from .nugget_spec import SPEC_KO, match_vital
 from .roles import get_role_llm, role_spec
 from .schema import validate
 
@@ -76,9 +77,11 @@ class Index:
 
 
 class Atom(BaseModel):
+    kind: Literal["value", "time", "date", "state", "count", "entity", "step", "text"]
+    vital: bool
     value: str
     unit: str | None = None
-    comparator: str | None = None
+    comparator: Literal["eq", "ge", "le", "range"] | None = None
     polarity: Literal["pos", "neg"]
 
 
@@ -108,10 +111,9 @@ def _read(role, question, evidence):
     return _ask(role, """질문과 제시된 원문만으로 답을 도출한다. 근거 부족은 UNKNOWN_ABSTAIN과 빈 배열.
 명시된 완전 목록의 범위 밖이면 LCWA_NEGATIVE, 조건 일부 위반은 PARTIAL_CONSTRAINT_VIOLATION,
 상충은 CONFLICTING_SOURCES, 나머지 충분한 답은 ANSWERABLE.
-질문이 요구한 필수 원자 답만 한 값/항목/단계당 하나씩 원문 순서로 추출한다. 배경 설명과 질문 속 조건은 제외.
-숫자는 쉼표 없이, 단위는 unit, 시간은 HH:MM, 범위는 시작~끝, 상태는 ALLOWED 또는 DISALLOWED.
-comparator는 eq/ge/le/range 또는 null. 부정·금지는 neg, 그 외 pos. 문구는 원문을 그대로 사용.""",
-                {"question": question, "evidence": evidence}, Reading)
+질문이 요구하는 사실을 순서대로 나열하고 부연은 vital=false로 표시한다.
+comparator는 eq/ge/le/range 또는 null. 절차는 단계 순서로 배열에 넣는다.
+""" + SPEC_KO, {"question": question, "evidence": evidence}, Reading)
 
 
 def _atom(n):
@@ -131,32 +133,75 @@ def _atom(n):
     return (value, unit, n.get("comparator") or "eq", n["polarity"])
 
 
-def _atoms(nuggets):
-    # Normalize an inclusive interval to its two endpoints before matching.
-    # Do not merge unrelated bounds or discard duplicate values.
+def _canonical(nuggets):
+    """Keep kind and polarity for shared matching, with inclusive bounds made explicit."""
     atoms = []
     for n in nuggets:
-        value, unit, op, polarity = _atom(n)
+        if not n.get("vital", True):
+            continue
+        if n["kind"] not in {"value", "count"}:
+            atoms.append(n)
+            continue
+        value, unit, op, _ = _atom(n)
         match = re.fullmatch(r"([+-]?[0-9.]+)(%?)~([+-]?[0-9.]+)(%?)", value)
         if op == "range" and match and match[2] == match[4] and (
                 not unit or not match[2] or match[2] == unit):
             for number, comparator in ((match[1], "ge"), (match[3], "le")):
-                atoms.append(_atom(dict(value=number, unit=unit or match[2],
-                                        comparator=comparator, polarity=polarity)))
+                atoms.append(dict(n, value=number, unit=unit or match[2], comparator=comparator))
         else:
-            atoms.append((value, unit, op, polarity))
+            atoms.append(dict(n, value=value, unit=unit))
     return atoms
 
 
-def _signature(record, result):
-    atoms = _atoms(n.model_dump() for n in result.nuggets)
-    return result.state, atoms if record["archetype"] == "A4" else Counter(atoms)
+def _matches(reference, derived, ordered=False):
+    left, right = _canonical(reference), _canonical(derived)
+    if len(left) != len(right):
+        return False
+    ok, pairs = match_vital(left, right)
+    if not ok:
+        return False
+    # Some readers emit an ordered pair of numeric endpoints without
+    # comparator tags. Require the same ordered lower/upper pair in that case.
+    def bounds(items):
+        return (len(items) == 2 and all(x["kind"] == "value" for x in items)
+                and [x.get("comparator") for x in items] == ["ge", "le"]
+                and items[0]["unit"] == items[1]["unit"])
+
+    endpoints = ((bounds(left) and all(x.get("comparator") is None for x in right))
+                 or (bounds(right) and all(x.get("comparator") is None for x in left)))
+    for i, j in pairs:
+        a, b = left[i], right[j]
+        if ordered and i != j:
+            return False
+        # The shared lexical matcher does not compare units or inequalities.
+        if (a.get("comparator") or "eq") != (b.get("comparator") or "eq"):
+            if not endpoints or i != j:
+                return False
+        kinds = {a["kind"], b["kind"]}
+        if kinds & {"value", "count"}:
+            # Cross-kind lexical fallback can match only the first number
+            # (e.g. 20 seconds vs 20:15). Compare full magnitudes and units.
+            if _atom(a)[:2] != _atom(b)[:2]:
+                return False
+        elif "time" in kinds and len(kinds) != 1:
+            return False
+        elif "date" in kinds:
+            if _norm(a["value"]) != _norm(b["value"]):
+                return False
+        elif "time" not in kinds:
+            # Text similarity alone cannot distinguish "제1조" from "제11조".
+            if re.findall(r"\d+", a["value"]) != re.findall(r"\d+", b["value"]):
+                return False
+    return True
 
 
 def _same(record, result):
-    gold = _atoms(n for n in record["nuggets"] if n["vital"])
-    return _signature(record, result) == (record["expected_state"],
-                                           gold if record["archetype"] == "A4" else Counter(gold))
+    if result.state != record["expected_state"]:
+        return False
+    if result.state == "UNKNOWN_ABSTAIN":
+        return not result.nuggets
+    return _matches(record["nuggets"], [n.model_dump() for n in result.nuggets],
+                    record["archetype"] == "A4")
 
 
 def _lcs(record):
@@ -198,7 +243,8 @@ def _audit(r, index, log):
     payload = {"question": r["question"], "type": r["archetype"],
                "spans": [s["text"] for s in r["spans"]], "chunks": chunks}
     prompt = """각 chunks 항목을 순서대로 하나씩 분류한다. 질문과 같은 조건인지 확인한다.
-A8은 실제 답을 주면 LEAK. A6은 폐쇄 목록의 예외나 대상 포함을 입증할 때만 LEAK이며
+A8은 해당 청크만으로 질문 전체에 실제 답을 확정할 수 있어야 LEAK.
+일부 조건별 설명만 있고 질문이 묻는 결합 결과·우선순위·예외가 빠지면 NEAR_MISS로 판정한다. A6은 폐쇄 목록의 예외나 대상 포함을 입증할 때만 LEAK이며
 원래 폐쇄 목록 자체는 누수가 아니다. 비슷하나 조건·대상이 다른 오답 근거는 NEAR_MISS,
 무관하면 IRRELEVANT. closed_and_outside는 A6에서 spans에 명시된 완전 목록이 질문 범위를
 포괄하고 대상이 밖에 있을 때만 true. 예시 목록이나 검색 무결과는 폐쇄 근거가 아니다."""
@@ -227,8 +273,8 @@ A8은 실제 답을 주면 LEAK. A6은 폐쇄 목록의 예외나 대상 포함�
     if r["archetype"] == "A6":
         if not all(a.closed_and_outside for a in audits):
             return "invalid closure"
-    elif not any(c["label"] == "NEAR_MISS" for c in cert[:math.ceil(len(cert)/4)]):
-        return "no upper-quartile near miss"
+    elif not any(c["label"] == "NEAR_MISS" for c in cert[:20]):
+        return "no top-20 near miss"
     return None
 
 
@@ -266,9 +312,11 @@ def _evaluate(r, index, log):
     else:
         answers = [_read(role, q, spans) for role in VERIFIERS]
         log["derivations"] = [a.model_dump() for a in answers]
-        log["verifiers_agree"] = _signature(r, answers[0]) == _signature(r, answers[1])
+        a, b = log["derivations"]
+        log["verifiers_agree"] = a["state"] == b["state"] and _matches(
+            a["nuggets"], b["nuggets"], r["archetype"] == "A4")
         log["roundtrip"] = [_same(r, a) for a in answers]
-        qc["g1"] = all(log["roundtrip"])
+        qc["g1"] = log["verifiers_agree"] and all(log["roundtrip"])
         if not qc["g1"]:
             return "G1 mismatch"
 
@@ -376,7 +424,7 @@ def _select(rows, index):
 
 def _review_priority(log):
     mismatch = log.get("reason") == "G1 mismatch" or log.get("label_disagreement")
-    return (not mismatch, bool(log.get("reason")), not log.get("shortcut"),
+    return (not mismatch, not log.get("label_disagreement"), bool(log.get("reason")), not log.get("shortcut"),
             abs(log.get("lcs_after", 0) - 0.25), log["qid"])
 
 
