@@ -4,3 +4,7 @@ out/
 __pycache__/
 *.pyc
 .env
+data/eval2/frozen/
+data/eval2/runs/
+data/eval2/judged/
+data/eval2/*.jsonl

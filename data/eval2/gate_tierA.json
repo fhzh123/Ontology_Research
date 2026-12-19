@@ -1,0 +1,452 @@
+{
+  "systems": {
+    "v1": {
+      "cr_true": {
+        "value": 0.9982,
+        "threshold": ">= 0.99",
+        "pass": true,
+        "definition": "어휘 적합률 CR_true = 1 − (선언 range의 어휘 공간에 맞지 않는 datatype 클레임 수) / (datatype 클레임 수). boolean/date/duration 어휘를 포함하므로 exporter 직렬화 버그와 분리된다.",
+        "detail": {
+          "datatype_claims": 1646,
+          "lexically_invalid": 3
+        }
+      },
+      "ontoclean_violations": {
+        "value": 2,
+        "threshold": "== 0",
+        "pass": false,
+        "definition": "OntoClean 4제약 위반 건수: (1) 강직성 — rigid 클래스가 anti-rigid 부모 아래 있으면 위반, (2) 동일성 — +I 부모 아래 −I(범주) 자식, (3) 단일성 — +U 부모 아래 −U 자식, (4) 의존성 — +D 부모 아래 −D 자식. I/U/D는 상위 클래스 표에서 상속하고, CustomerType 및 이름이 Category로 끝나는 클래스는 −I 범주로 본다(Finding 3).",
+        "detail": {
+          "items": [
+            "OC2 identity: Channel ⊂ DomainConcept",
+            "OC2 identity: ProcedureStep ⊂ DomainConcept"
+          ]
+        }
+      },
+      "acyclic": {
+        "value": true,
+        "threshold": "== true",
+        "pass": true,
+        "definition": "클래스 parent_id 그래프에 순환이 없으면 true."
+      },
+      "lir_star": {
+        "value": 0.4357,
+        "threshold": ">= 0.80",
+        "pass": false,
+        "definition": "LIR* = 잎 클래스에 붙은 주(primary) 엔티티 / 주 엔티티. 주 엔티티 = 구조적 재화 테스트를 통과하지 못한 엔티티. 재화: 다른 클레임의 object로 참조되고, 자신은 object 속성의 subject가 아니며 리터럴만 가진 노드. Justified-General(MDL) 근사는 적용하지 않는다(적용해도 현재 빌드는 0.80 미달).",
+        "detail": {
+          "definition_id": "R1_structural_reification_primary",
+          "lir_raw": 0.4948,
+          "lir_star_r7_excl_aux_closure": 0.4558,
+          "lir_star_r2_excl_aux_classes": 0.4005,
+          "reified_structural": 227,
+          "primary_entities": 638,
+          "entities": 865
+        }
+      },
+      "avr": {
+        "value": 0.022,
+        "threshold": "<= 0.02 (abstract direct ≈ 0)",
+        "pass": false,
+        "definition": "AVR = (정책상 abstract 클래스이면서 비리프인 클래스에 직속된 엔티티 수) / 전체 엔티티. 스키마에 abstract 컬럼이 없어 Concept/Object/Policy/Agent/Location/Document/Channel/Event (및 DomainConcept)를 abstract로 본다. Quantity/Schedule/Condition/Procedure는 값·절차 노드라 AVR에서 제외.",
+        "detail": {
+          "abstract_direct": 19,
+          "entities": 865
+        }
+      },
+      "gts": {
+        "value": 0.4472,
+        "threshold": "<= 0.10",
+        "pass": false,
+        "definition": "GTS(범용 텍스트 점유율) = (description 등 범용 텍스트 속성 클레임 + 파싱 실패한 formula 클레임) / 전체 클레임.",
+        "detail": {
+          "generic_text_claims": 923,
+          "formula_fail": 0,
+          "claims": 2064
+        }
+      },
+      "root_domain_share": {
+        "value": 0.4898,
+        "threshold": "<= 0.20",
+        "pass": false,
+        "definition": "domain이 Concept(또는 DomainConcept)인 속성에 붙은 클레임 / 전체 클레임.",
+        "detail": {
+          "root_domain_claims": 1011,
+          "claims": 2064
+        }
+      },
+      "u_prop_given_class": {
+        "value": 0.5685,
+        "threshold": ">= 0.50 (draft)",
+        "pass": true,
+        "definition": "Theil 불확실성 계수 U(prop|class) = (H(prop) − H(prop|subject class)) / H(prop). 주어 클래스를 알 때 속성 불확실성이 얼마나 줄어드는지. 이름 전단에 불변."
+      },
+      "description_dump_rate": {
+        "value": 0.4472,
+        "threshold": "<= 0.10",
+        "pass": false,
+        "definition": "prop_id = description 인 클레임 / 전체 클레임.",
+        "detail": {
+          "description_claims": 923,
+          "claims": 2064
+        }
+      },
+      "alias_resolution_rate": {
+        "value": 0.7817,
+        "threshold": ">= 0.95",
+        "pass": false,
+        "definition": "entity_alias 행 수 / (entity_alias 행 수 + unresolved_alias 행 수).",
+        "detail": {
+          "resolved": 1207,
+          "unresolved": 337
+        }
+      },
+      "orphan_rate": {
+        "value": 0.0786,
+        "threshold": "<= 0.02",
+        "pass": false,
+        "definition": "subject 또는 object로 어떤 클레임에도 등장하지 않는 엔티티 / 전체 엔티티.",
+        "detail": {
+          "orphans": 68,
+          "entities": 865
+        }
+      },
+      "cross_doc_entity_rate": {
+        "value": 0.104,
+        "threshold": ">= 0.20 (draft)",
+        "pass": false,
+        "definition": "클레임 provenance가 서로 다른 문서 2개 이상에 걸친 subject 엔티티 / 전체 엔티티.",
+        "detail": {
+          "cross_doc_entities": 90,
+          "entities": 865
+        }
+      },
+      "cross_doc_jaccard": {
+        "value": {
+          "paired": {
+            "D01↔D08": 0.0534,
+            "D10↔D06": 0.0,
+            "D10↔D07": 0.0408,
+            "D02↔D08": 0.1319,
+            "D03↔D09": 0.0794,
+            "D04↔D09": 0.0275,
+            "D05↔D09": 0.0444
+          },
+          "paired_min": 0.0,
+          "paired_max": 0.1319,
+          "all_pairs": {
+            "D01↔D10": 0.0098,
+            "D01↔D02": 0.0753,
+            "D01↔D03": 0.0168,
+            "D01↔D04": 0.0,
+            "D01↔D05": 0.0042,
+            "D01↔D06": 0.0283,
+            "D01↔D07": 0.0072,
+            "D01↔D08": 0.0534,
+            "D01↔D09": 0.0273,
+            "D10↔D02": 0.0,
+            "D10↔D03": 0.0,
+            "D10↔D04": 0.0,
+            "D10↔D05": 0.0,
+            "D10↔D06": 0.0,
+            "D10↔D07": 0.0408,
+            "D10↔D08": 0.0,
+            "D10↔D09": 0.0,
+            "D02↔D03": 0.019,
+            "D02↔D04": 0.0,
+            "D02↔D05": 0.0149,
+            "D02↔D06": 0.0,
+            "D02↔D07": 0.0,
+            "D02↔D08": 0.1319,
+            "D02↔D09": 0.02,
+            "D03↔D04": 0.0203,
+            "D03↔D05": 0.1551,
+            "D03↔D06": 0.0,
+            "D03↔D07": 0.0,
+            "D03↔D08": 0.0163,
+            "D03↔D09": 0.0794,
+            "D04↔D05": 0.0259,
+            "D04↔D06": 0.0,
+            "D04↔D07": 0.0,
+            "D04↔D08": 0.0,
+            "D04↔D09": 0.0275,
+            "D05↔D06": 0.0065,
+            "D05↔D07": 0.0,
+            "D05↔D08": 0.0221,
+            "D05↔D09": 0.0444,
+            "D06↔D07": 0.0,
+            "D06↔D08": 0.0,
+            "D06↔D09": 0.0,
+            "D07↔D08": 0.0,
+            "D07↔D09": 0.0,
+            "D08↔D09": 0.0308
+          },
+          "cross_doc_entities": 90
+        },
+        "threshold": "paired min >= 0.10 (draft)",
+        "pass": false,
+        "definition": "문서별 엔티티 집합(그 문서 provenance를 가진 subject)의 Jaccard. topic 토큰이 겹치는 교육자료↔업무매뉴얼 쌍을 paired로 보고 min/max를 게이트에 쓴다."
+      },
+      "lcwa_wiring": {
+        "value": {
+          "generated": 27,
+          "approved": 0,
+          "read_path": false,
+          "readers": []
+        },
+        "threshold": "generated>0 and approved>0 and read_path",
+        "pass": false,
+        "definition": "coverage_statement 생성 건수, approved_by가 채워진 건수, 질의 경로 소스(kms/v1|v2 router·retrieve·evidence, store/tier1, query)가 coverage_statement를 읽는지 여부."
+      },
+      "tsc_typed": {
+        "value": 0.1034,
+        "threshold": ">= 0.30 (draft alarm; drop triggers Tier-B)",
+        "pass": false,
+        "definition": "TSC_typed = description을 제외한 클레임 스팬이 덮는 비제목(chunk.kind≠heading) 코퍼스 문자 / 비제목 코퍼스 문자. 스팬은 claim_provenance의 문서 단위 start/end."
+      },
+      "citation_overrun": {
+        "value": 429,
+        "threshold": "== 0",
+        "pass": false,
+        "definition": "value_text 길이가 연결된 quote 길이보다 긴 클레임 수(인용 길이 초과). 2배 초과 건수는 보조 값.",
+        "detail": {
+          "overrun_gt_2x": 48
+        }
+      },
+      "unmodeled_condition_rate": {
+        "value": 0.2859,
+        "threshold": "<= 0.05 (draft)",
+        "pass": false,
+        "definition": "has_unmodeled_condition=1 인 클레임 / 전체 클레임.",
+        "detail": {
+          "unmodeled": 590,
+          "claims": 2064
+        }
+      }
+    },
+    "v2": {
+      "cr_true": {
+        "value": 0.9978,
+        "threshold": ">= 0.99",
+        "pass": true,
+        "definition": "어휘 적합률 CR_true = 1 − (선언 range의 어휘 공간에 맞지 않는 datatype 클레임 수) / (datatype 클레임 수). boolean/date/duration 어휘를 포함하므로 exporter 직렬화 버그와 분리된다.",
+        "detail": {
+          "datatype_claims": 2310,
+          "lexically_invalid": 5
+        }
+      },
+      "ontoclean_violations": {
+        "value": 2,
+        "threshold": "== 0",
+        "pass": false,
+        "definition": "OntoClean 4제약 위반 건수: (1) 강직성 — rigid 클래스가 anti-rigid 부모 아래 있으면 위반, (2) 동일성 — +I 부모 아래 −I(범주) 자식, (3) 단일성 — +U 부모 아래 −U 자식, (4) 의존성 — +D 부모 아래 −D 자식. I/U/D는 상위 클래스 표에서 상속하고, CustomerType 및 이름이 Category로 끝나는 클래스는 −I 범주로 본다(Finding 3).",
+        "detail": {
+          "items": [
+            "OC2 identity: CustomerType ⊂ Agent",
+            "OC3 unity: CustomerType ⊂ Agent"
+          ]
+        }
+      },
+      "acyclic": {
+        "value": true,
+        "threshold": "== true",
+        "pass": true,
+        "definition": "클래스 parent_id 그래프에 순환이 없으면 true."
+      },
+      "lir_star": {
+        "value": 0.6402,
+        "threshold": ">= 0.80",
+        "pass": false,
+        "definition": "LIR* = 잎 클래스에 붙은 주(primary) 엔티티 / 주 엔티티. 주 엔티티 = 구조적 재화 테스트를 통과하지 못한 엔티티. 재화: 다른 클레임의 object로 참조되고, 자신은 object 속성의 subject가 아니며 리터럴만 가진 노드. Justified-General(MDL) 근사는 적용하지 않는다(적용해도 현재 빌드는 0.80 미달).",
+        "detail": {
+          "definition_id": "R1_structural_reification_primary",
+          "lir_raw": 0.6111,
+          "lir_star_r7_excl_aux_closure": 0.6872,
+          "lir_star_r2_excl_aux_classes": 0.7889,
+          "reified_structural": 730,
+          "primary_entities": 1309,
+          "entities": 2039
+        }
+      },
+      "avr": {
+        "value": 0.0701,
+        "threshold": "<= 0.02 (abstract direct ≈ 0)",
+        "pass": false,
+        "definition": "AVR = (정책상 abstract 클래스이면서 비리프인 클래스에 직속된 엔티티 수) / 전체 엔티티. 스키마에 abstract 컬럼이 없어 Concept/Object/Policy/Agent/Location/Document/Channel/Event (및 DomainConcept)를 abstract로 본다. Quantity/Schedule/Condition/Procedure는 값·절차 노드라 AVR에서 제외.",
+        "detail": {
+          "abstract_direct": 143,
+          "entities": 2039
+        }
+      },
+      "gts": {
+        "value": 0.2776,
+        "threshold": "<= 0.10",
+        "pass": false,
+        "definition": "GTS(범용 텍스트 점유율) = (description 등 범용 텍스트 속성 클레임 + 파싱 실패한 formula 클레임) / 전체 클레임.",
+        "detail": {
+          "generic_text_claims": 947,
+          "formula_fail": 0,
+          "claims": 3411
+        }
+      },
+      "root_domain_share": {
+        "value": 0.5658,
+        "threshold": "<= 0.20",
+        "pass": false,
+        "definition": "domain이 Concept(또는 DomainConcept)인 속성에 붙은 클레임 / 전체 클레임.",
+        "detail": {
+          "root_domain_claims": 1930,
+          "claims": 3411
+        }
+      },
+      "u_prop_given_class": {
+        "value": 0.4515,
+        "threshold": ">= 0.50 (draft)",
+        "pass": false,
+        "definition": "Theil 불확실성 계수 U(prop|class) = (H(prop) − H(prop|subject class)) / H(prop). 주어 클래스를 알 때 속성 불확실성이 얼마나 줄어드는지. 이름 전단에 불변."
+      },
+      "description_dump_rate": {
+        "value": 0.2776,
+        "threshold": "<= 0.10",
+        "pass": false,
+        "definition": "prop_id = description 인 클레임 / 전체 클레임.",
+        "detail": {
+          "description_claims": 947,
+          "claims": 3411
+        }
+      },
+      "alias_resolution_rate": {
+        "value": 0.8091,
+        "threshold": ">= 0.95",
+        "pass": false,
+        "definition": "entity_alias 행 수 / (entity_alias 행 수 + unresolved_alias 행 수).",
+        "detail": {
+          "resolved": 2670,
+          "unresolved": 630
+        }
+      },
+      "orphan_rate": {
+        "value": 0.0231,
+        "threshold": "<= 0.02",
+        "pass": false,
+        "definition": "subject 또는 object로 어떤 클레임에도 등장하지 않는 엔티티 / 전체 엔티티.",
+        "detail": {
+          "orphans": 47,
+          "entities": 2039
+        }
+      },
+      "cross_doc_entity_rate": {
+        "value": 0.0549,
+        "threshold": ">= 0.20 (draft)",
+        "pass": false,
+        "definition": "클레임 provenance가 서로 다른 문서 2개 이상에 걸친 subject 엔티티 / 전체 엔티티.",
+        "detail": {
+          "cross_doc_entities": 112,
+          "entities": 2039
+        }
+      },
+      "cross_doc_jaccard": {
+        "value": {
+          "paired": {
+            "D01↔D08": 0.0064,
+            "D10↔D06": 0.0,
+            "D10↔D07": 0.006,
+            "D02↔D08": 0.0511,
+            "D03↔D09": 0.0388,
+            "D04↔D09": 0.0167,
+            "D05↔D09": 0.036
+          },
+          "paired_min": 0.0,
+          "paired_max": 0.0511,
+          "all_pairs": {
+            "D01↔D10": 0.0,
+            "D01↔D02": 0.0149,
+            "D01↔D03": 0.0043,
+            "D01↔D04": 0.0022,
+            "D01↔D05": 0.0,
+            "D01↔D06": 0.0037,
+            "D01↔D07": 0.0,
+            "D01↔D08": 0.0064,
+            "D01↔D09": 0.0,
+            "D10↔D02": 0.0,
+            "D10↔D03": 0.0,
+            "D10↔D04": 0.0,
+            "D10↔D05": 0.0,
+            "D10↔D06": 0.0,
+            "D10↔D07": 0.006,
+            "D10↔D08": 0.0,
+            "D10↔D09": 0.0,
+            "D02↔D03": 0.0081,
+            "D02↔D04": 0.0,
+            "D02↔D05": 0.0024,
+            "D02↔D06": 0.0,
+            "D02↔D07": 0.0,
+            "D02↔D08": 0.0511,
+            "D02↔D09": 0.0026,
+            "D03↔D04": 0.0137,
+            "D03↔D05": 0.0818,
+            "D03↔D06": 0.0041,
+            "D03↔D07": 0.0,
+            "D03↔D08": 0.0057,
+            "D03↔D09": 0.0388,
+            "D04↔D05": 0.0044,
+            "D04↔D06": 0.0,
+            "D04↔D07": 0.0,
+            "D04↔D08": 0.0,
+            "D04↔D09": 0.0167,
+            "D05↔D06": 0.0,
+            "D05↔D07": 0.0,
+            "D05↔D08": 0.0031,
+            "D05↔D09": 0.036,
+            "D06↔D07": 0.0114,
+            "D06↔D08": 0.0,
+            "D06↔D09": 0.0,
+            "D07↔D08": 0.0,
+            "D07↔D09": 0.0,
+            "D08↔D09": 0.0035
+          },
+          "cross_doc_entities": 112
+        },
+        "threshold": "paired min >= 0.10 (draft)",
+        "pass": false,
+        "definition": "문서별 엔티티 집합(그 문서 provenance를 가진 subject)의 Jaccard. topic 토큰이 겹치는 교육자료↔업무매뉴얼 쌍을 paired로 보고 min/max를 게이트에 쓴다."
+      },
+      "lcwa_wiring": {
+        "value": {
+          "generated": 42,
+          "approved": 0,
+          "read_path": false,
+          "readers": []
+        },
+        "threshold": "generated>0 and approved>0 and read_path",
+        "pass": false,
+        "definition": "coverage_statement 생성 건수, approved_by가 채워진 건수, 질의 경로 소스(kms/v1|v2 router·retrieve·evidence, store/tier1, query)가 coverage_statement를 읽는지 여부."
+      },
+      "tsc_typed": {
+        "value": 0.2113,
+        "threshold": ">= 0.30 (draft alarm; drop triggers Tier-B)",
+        "pass": false,
+        "definition": "TSC_typed = description을 제외한 클레임 스팬이 덮는 비제목(chunk.kind≠heading) 코퍼스 문자 / 비제목 코퍼스 문자. 스팬은 claim_provenance의 문서 단위 start/end."
+      },
+      "citation_overrun": {
+        "value": 242,
+        "threshold": "== 0",
+        "pass": false,
+        "definition": "value_text 길이가 연결된 quote 길이보다 긴 클레임 수(인용 길이 초과). 2배 초과 건수는 보조 값.",
+        "detail": {
+          "overrun_gt_2x": 18
+        }
+      },
+      "unmodeled_condition_rate": {
+        "value": 0.151,
+        "threshold": "<= 0.05 (draft)",
+        "pass": false,
+        "definition": "has_unmodeled_condition=1 인 클레임 / 전체 클레임.",
+        "detail": {
+          "unmodeled": 515,
+          "claims": 3411
+        }
+      }
+    }
+  }
+}

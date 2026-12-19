@@ -1,0 +1,6 @@
+{
+ "source_db": "out/v2_full/kms.db",
+ "chunks": 1297,
+ "documents": 10,
+ "corpus_sha256": "9894cd0744881941b32f404625c3bf85f4aa6c1abfd872fe8c2d61bbdc1e76b7"
+}
