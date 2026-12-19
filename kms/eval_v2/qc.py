@@ -232,11 +232,21 @@ def _g1(record, answers, log):
         checks.append(covered and (answer["state"] == expected or compatible))
         relaxed |= covered and compatible
     log["roundtrip"] = checks
-    log["state_relaxed"] = all(checks) and relaxed
-    if log["state_relaxed"]:
+    passed = all(checks)
+    consensus = (passed and expected == "CONFLICTING_SOURCES"
+                 and a["state"] == b["state"] == "ANSWERABLE")
+    log["state_relaxed"] = passed and relaxed and not consensus
+    if consensus:
+        # Adjudicate before the reader experiments so SNI uses the corrected state.
+        log["original_expected_state"] = expected
+        record["expected_state"] = "ANSWERABLE"
+        record["qc"].update(state_adjudicated="verifier_consensus", false_conflict_probe=True)
+        log.update(expected_state="ANSWERABLE", state_adjudicated="verifier_consensus",
+                   false_conflict_probe=True)
+    elif log["state_relaxed"]:
         record["qc"]["state_relaxed"] = True
         log.update(review_priority="high", review_reason="state_relaxed")
-    return all(checks)
+    return passed
 
 
 def _lcs(record):
@@ -569,7 +579,12 @@ def run_qc(corpus_path, candidates_path, out_dir) -> dict:
     _write(out / "qc_log.jsonl", logs)
     _write(out / "review_queue.jsonl", review)
     digest = _write(out / "eval_dataset_v2.jsonl", selected)
+    a7 = [r for r in selected if r["archetype"] == "A7"]
     manifest = dict(
+        a7_true_conflicts=sum(r["expected_state"] == "CONFLICTING_SOURCES"
+                              and not r["qc"].get("state_relaxed") for r in a7),
+        a7_false_conflict_probes=sum(bool(r["qc"].get("false_conflict_probe")) for r in a7),
+        a7_unresolved=sum(bool(r["qc"].get("state_relaxed")) for r in a7),
         created_at=datetime.now(timezone.utc).isoformat(), corpus_sha256=index.digest,
         dataset_sha256=digest, models={role: ":".join(role_spec(role))
                                       for role in (*VERIFIERS, "reader", "generator")},

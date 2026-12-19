@@ -400,3 +400,40 @@ def test_g5_fills_from_both_high_priority_categories_before_ordinary_cases():
     logs.extend(dict(qid=f"s{i}", state_relaxed=True, review_priority="high") for i in range(14))
     logs.append(dict(qid="split", label_disagreement=True, leak_split=True, review_priority="high"))
     assert {x["qid"] for x in qc._review(logs)} == {x["qid"] for x in logs[-15:]}
+
+
+def test_conflict_consensus_corrects_state_before_reader_and_manifest(tmp_path, monkeypatch):
+    r = example() | dict(archetype="A7", expected_state="CONFLICTING_SOURCES")
+    r["spans"].append(r["spans"][0] | dict(sid="s2", text="he", end=2,
+                                           sha1=sha1(b"he").hexdigest()))
+    r["proof_groups"] = [["s1", "s2"]]
+    raw = _mini_kms(tmp_path / "fixture.db")
+    source = tmp_path / "candidates.jsonl"
+    source.write_text(json.dumps(r) + "\n")
+    monkeypatch.setattr(qc, "_read", lambda *args: reading())
+    manifest = qc.run_qc(raw, source, tmp_path)
+    item = json.loads((tmp_path / "eval_dataset_v2.jsonl").read_text())
+    assert item["archetype"] == "A7" and item["expected_state"] == "ANSWERABLE"
+    assert item["qc"]["state_adjudicated"] == "verifier_consensus"
+    assert item["qc"]["false_conflict_probe"] is True
+    assert not item["qc"].get("state_relaxed")
+    assert item["tier"] == 1
+    assert manifest["a7_true_conflicts"] == manifest["a7_unresolved"] == 0
+    assert manifest["a7_false_conflict_probes"] == 1
+    log = json.loads((tmp_path / "qc_log.jsonl").read_text())
+    assert log["original_expected_state"] == "CONFLICTING_SOURCES"
+
+
+def test_conflict_requires_two_covering_answerable_verifiers_for_adjudication():
+    conflict = reading().model_copy(update={"state": "CONFLICTING_SOURCES"})
+    for answers, passed, relaxed in [
+        ([conflict, conflict], True, False),
+        ([reading(), conflict], True, True),
+        ([reading(), reading("other")], False, False),
+    ]:
+        r = example() | dict(archetype="A7", expected_state="CONFLICTING_SOURCES")
+        log = {}
+        assert qc._g1(r, answers, log) == passed
+        assert r["expected_state"] == "CONFLICTING_SOURCES"
+        assert log["state_relaxed"] == relaxed
+        assert "false_conflict_probe" not in r["qc"]
