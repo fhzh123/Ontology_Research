@@ -98,8 +98,8 @@ def test_unknown_is_audited_not_rejected_by_g1(index, monkeypatch, label, reason
              neg_certificate=[dict(chunk_id="D01:p001:001", rank=1, score=1, label=None)])
 
     def ask(role, instruction, payload, model):
-        if model is qc.Audit:
-            return qc.Audit(labels=[label if role == "verifier_a" else "NEAR_MISS"],
+        if "chunks" in payload:
+            return model(c1=label if role == "verifier_a" else "NEAR_MISS",
                             closed_and_outside=False)
         assert role == "reader"
         return qc.Reading(state="UNKNOWN_ABSTAIN", nuggets=[])
@@ -115,7 +115,7 @@ def test_unknown_is_audited_not_rejected_by_g1(index, monkeypatch, label, reason
 def test_negative_requires_explicit_closure(index, monkeypatch):
     r = example()
     r.update(archetype="A6", neg_certificate=[dict(chunk_id="D01:p001:001", rank=1)])
-    monkeypatch.setattr(qc, "_ask", lambda *a: qc.Audit(labels=["IRRELEVANT"], closed_and_outside=False))
+    monkeypatch.setattr(qc, "_ask", lambda *a: a[-1](c1="IRRELEVANT", closed_and_outside=False))
     assert qc._audit(r, index, {}) == "invalid closure"
 
 
@@ -169,7 +169,10 @@ def test_near_miss_below_quartile_cannot_certify_unknown(monkeypatch):
     r = example() | dict(archetype="A8", spans=[], nuggets=[], neg_certificate=cert)
     labels = ["IRRELEVANT"] * 20
     labels[5] = "NEAR_MISS"
-    monkeypatch.setattr(qc, "_ask", lambda *a: qc.Audit(labels=labels, closed_and_outside=False))
+    def classify(role, instruction, payload, model):
+        return model(**dict(zip(payload["chunks"], labels)), closed_and_outside=False)
+
+    monkeypatch.setattr(qc, "_ask", classify)
     assert qc._audit(r, index, {}) == "no upper-quartile near miss"
     labels[4] = "NEAR_MISS"
     assert qc._audit(r, index, {}) is None
@@ -191,3 +194,20 @@ def test_rare_type_can_displace_another_in_full_document():
     assert counts["archetypes"] == qc.ARCH_GOALS
     assert max(counts["documents"].values()) <= 20
     assert counts["below_minimum"] == []
+
+
+def test_equivalent_unit_formats_do_not_hide_unit_mismatches():
+    n = dict(value="0.01450", unit="%", comparator="eq", polarity="pos")
+    assert qc._atom(n) == qc._atom(n | dict(value="0.0145%", unit=None))
+    assert qc._atom(n) != qc._atom(n | dict(value="0.0145", unit=None))
+    assert qc._atom(n) != qc._atom(n | dict(polarity="neg"))
+
+
+def test_equivalent_range_requires_both_bounds_and_preserves_polarity():
+    gold = [dict(value="60", unit="%(하한 비율)", comparator="ge", polarity="pos"),
+            dict(value="400", unit="%(상한 비율)", comparator="le", polarity="pos")]
+    interval = dict(value="60% ~ 400%", unit=None, comparator="range", polarity="pos")
+    assert qc._atoms(gold) == qc._atoms([interval])
+    assert qc._atoms(gold) != qc._atoms([interval | dict(value="60~400")])
+    assert qc._atoms(gold) != qc._atoms([interval | dict(value="60%~401%")])
+    assert qc._atoms(gold) != qc._atoms([interval | dict(polarity="neg")])
