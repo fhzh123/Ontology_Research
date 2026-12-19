@@ -49,14 +49,16 @@ class Index:
     """BM25 with Korean bigrams to tolerate missing PDF word boundaries."""
     def __init__(self, path):
         with closing(open_corpus(path)) as db:
+            columns = {c[0] for c in db.execute("SELECT * FROM chunk LIMIT 0").description}
+            section = "section_path" if "section_path" in columns else "'[]' AS section_path"
             self.rows = {r[0]: r for r in db.execute(
-                "SELECT chunk_id,doc_id,page,text FROM chunk ORDER BY chunk_id")}
+                f"SELECT chunk_id,doc_id,page,text,{section} FROM chunk ORDER BY chunk_id")}
         self.postings = defaultdict(list)
         self.docs = Counter()
         digest = sha256()
         total = 0
         for cid, row in self.rows.items():
-            digest.update("\x1f".join(map(str, row)).encode() + b"\x1e")
+            digest.update("\x1f".join(map(str, row[:4])).encode() + b"\x1e")
             self.docs[row["doc_id"]] += 1
             counts = Counter(_tokens(row["text"]))
             length = sum(counts.values())
@@ -108,7 +110,12 @@ def _ask(role, instruction, payload, model):
 
 def _read(role, question, evidence):
     # Never put gold values, labels, missing-span indicators or prior answers in this prompt.
-    return _ask(role, """질문과 제시된 원문만으로 답을 도출한다. 근거 부족은 UNKNOWN_ABSTAIN과 빈 배열.
+    guidance = ""
+    if role in VERIFIERS:
+        guidance = """근거가 답을 뒷받침하면 답한다. UNKNOWN_ABSTAIN은 근거에 답이 정말 없을 때만 선택한다.
+section_path는 제목 경로이며 <span>은 원문 중 관련 구간이다. 제목과 청크 전문에서 적용 조건을 확인한다.
+"""
+    return _ask(role, guidance + """질문과 제시된 원문만으로 답을 도출한다. 근거 부족은 UNKNOWN_ABSTAIN과 빈 배열.
 명시된 완전 목록의 범위 밖이면 LCWA_NEGATIVE, 조건 일부 위반은 PARTIAL_CONSTRAINT_VIOLATION,
 상충은 CONFLICTING_SOURCES, 나머지 충분한 답은 ANSWERABLE.
 질문이 요구하는 사실을 순서대로 나열하고 부연은 vital=false로 표시한다.
@@ -264,6 +271,9 @@ A8은 해당 청크만으로 질문 전체에 실제 답을 확정할 수 있어
     log["audits"] = [a.model_dump() for a in audits]
     log["certificate_sha256"] = [sha256(text.encode()).hexdigest() for text in chunks]
     log["label_disagreement"] = audits[0] != audits[1]
+    if any("LEAK" in pair and "NEAR_MISS" in pair for pair in zip(*(a.labels for a in audits))):
+        log["review_priority"] = "high"
+        log["review_reason"] = "LEAK vs NEAR_MISS"
     for i, c in enumerate(cert):
         labels = {a.labels[i] for a in audits}
         c["label"] = "LEAK" if "LEAK" in labels else "NEAR_MISS" if labels == {"NEAR_MISS"} else "IRRELEVANT"
@@ -288,10 +298,34 @@ def _tier(r, oracle, m0, ablated, top1):
     return 2, sni
 
 
+def _context(spans, index, omit=None):
+    """Render each source once. All cuts use original offsets, including overlaps."""
+    grouped = defaultdict(list)
+    for span in spans:
+        grouped[span["chunk_id"]].append(span)
+    evidence = []
+    for cid, group in grouped.items():
+        row = index.rows[cid]
+        text = row["text"]
+        cut = next((s for s in group if s["sid"] == omit), None)
+        boundaries = sorted({0, len(text)} | {s[k] for s in group for k in ("start", "end")})
+        parts = []
+        for start, end in zip(boundaries, boundaries[1:]):
+            if cut and cut["start"] <= start < cut["end"]:
+                continue
+            piece = text[start:end]
+            if any(s["start"] <= start < s["end"] for s in group):
+                piece = f"<span>{piece}</span>"
+            parts.append(piece)
+        evidence.append({"section_path": json.loads(row["section_path"] or "[]"),
+                         "text": "".join(parts)})
+    return evidence
+
+
 def _evaluate(r, index, log):
     _check_source(r, index)
     qc = r["qc"]
-    spans = [s["text"] for s in r["spans"]]
+    context = _context(r["spans"], index)
     original = r["question"]
     log["lcs_before"] = _lcs(r)
     if log["lcs_before"] > 0.25:
@@ -310,7 +344,7 @@ def _evaluate(r, index, log):
         log["g1_deferred"] = True
         qc["g1"] = True
     else:
-        answers = [_read(role, q, spans) for role in VERIFIERS]
+        answers = [_read(role, q, context) for role in VERIFIERS]
         log["derivations"] = [a.model_dump() for a in answers]
         a, b = log["derivations"]
         log["verifiers_agree"] = a["state"] == b["state"] and _matches(
@@ -328,7 +362,7 @@ def _evaluate(r, index, log):
         return _same(r, _read("reader", q, texts))
 
     log["top1"] = solved(top[:1])
-    ablated = [solved(spans[:i] + spans[i+1:]) for i in range(len(spans))]
+    ablated = [solved(_context(r["spans"], index, s["sid"])) for s in r["spans"]]
     log["ablation"] = dict(zip((s["sid"] for s in r["spans"]), ablated))
     log["shortcut"] = log["top1"] or any(ablated) or log["lcs_after"] > 0.25
     qc["g2"] = True  # diagnostic only, never discard an easy question
@@ -343,7 +377,7 @@ def _evaluate(r, index, log):
     else:
         qc["g3"] = True
     log["m0"] = solved(top)
-    log["oracle"] = solved(spans)
+    log["oracle"] = solved(context)
     r["tier"], r["sni"] = _tier(r, log["oracle"], log["m0"], ablated, log["top1"])
     qc["g4"] = True
     log.update(tier=r["tier"], sni=r["sni"])
@@ -424,7 +458,8 @@ def _select(rows, index):
 
 def _review_priority(log):
     mismatch = log.get("reason") == "G1 mismatch" or log.get("label_disagreement")
-    return (not mismatch, not log.get("label_disagreement"), bool(log.get("reason")), not log.get("shortcut"),
+    return (log.get("review_priority") != "high", not mismatch, not log.get("label_disagreement"),
+            bool(log.get("reason")), not log.get("shortcut"),
             abs(log.get("lcs_after", 0) - 0.25), log["qid"])
 
 

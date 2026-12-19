@@ -36,6 +36,8 @@ def test_g1_is_blind_and_multiset_preserves_duplicates(index, monkeypatch):
 
     def ask(role, instruction, payload, model):
         assert qc.SPEC_KO in instruction
+        assert "근거가 답을 뒷받침하면 답한다" in instruction
+        assert payload["evidence"] == [{"section_path": [], "text": "<span>hello</span>"}]
         assert set(payload) == {"question", "evidence"}
         calls.append(role)
         return reading("hello" if role == "verifier_a" else "other")
@@ -83,7 +85,11 @@ def test_ablations_are_separate_and_top1_only_demotes(index, monkeypatch):
 
     monkeypatch.setattr(qc, "_read", read)
     assert qc._evaluate(r, index, {}) is None
-    assert calls == [["hello"], ["he"], ["hello"], ["hello"], ["hello", "he"]]
+    assert calls[0] == calls[3] == ["hello"]
+    # The shorter nested span cannot leak a second copy of the removed text.
+    assert calls[1] == [{"section_path": [], "text": ""}]
+    assert calls[2] == [{"section_path": [], "text": "<span>llo</span>"}]
+    assert calls[4] == [{"section_path": [], "text": "<span>he</span><span>llo</span>"}]
     assert qc._tier(r, True, False, [False, False], False) == (2, 1)
     r["spans"][1]["page"] = 2
     assert qc._tier(r, True, False, [False, False], False) == (3, 1)
@@ -265,3 +271,33 @@ def test_omitted_comparator_is_not_an_explicit_equality():
     assert not qc._matches([lower, upper], [dict(upper, comparator=None), dict(lower, comparator=None)])
     assert not qc._matches([lower], [dict(lower, comparator="eq")])
     assert not qc._matches([lower], [dict(lower, comparator="le")])
+
+
+def test_context_preserves_titles_surroundings_and_duplicate_text():
+    index = SimpleNamespace(rows={
+        "a": dict(section_path='["취업규칙","연차"]', text="일반 7일, 특별 7일. 끝"),
+        "b": dict(section_path='["부록"]', text="추가 1일"),
+    })
+    spans = [dict(chunk_id="a", sid="s1", start=10, end=12),
+             dict(chunk_id="a", sid="s2", start=0, end=2),
+             dict(chunk_id="b", sid="s3", start=3, end=5)]
+    full = qc._context(spans, index)
+    assert full == [
+        dict(section_path=["취업규칙", "연차"], text="<span>일반</span> 7일, 특별 <span>7일</span>. 끝"),
+        dict(section_path=["부록"], text="추가 <span>1일</span>"),
+    ]
+    cut = qc._context(spans, index, "s1")
+    assert cut[0]["text"] == "<span>일반</span> 7일, 특별 . 끝"
+    assert cut[0]["section_path"] == full[0]["section_path"]
+    assert cut[1] == full[1]
+
+
+def test_leak_vs_near_miss_has_priority_without_qid_special_case(index, monkeypatch):
+    r = example() | dict(archetype="A8", spans=[], nuggets=[], neg_certificate=[
+        dict(chunk_id="D01:p001:001", rank=1)])
+    monkeypatch.setattr(qc, "_ask", lambda role, instruction, payload, model: model(
+        c1="LEAK" if role == "verifier_a" else "NEAR_MISS", closed_and_outside=False))
+    log = {"qid": "Q9999"}
+    assert qc._audit(r, index, log) == "LEAK"
+    assert log["review_priority"] == "high"
+    assert qc._review([dict(qid=str(i), reason="G1 mismatch") for i in range(20)] + [log])[0] == log
