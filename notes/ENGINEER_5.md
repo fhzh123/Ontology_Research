@@ -45,6 +45,6 @@ lookup 8, time 8, numeric 12, procedure 6, negative 8, compare 8, conflict 3, un
 
 ## EVAL2 러너·집계
 - `kms/eval_v2/systems.py`: `run_system(system, regime, dataset_path, out_dir, *, db_path=None, answer_fn=None, limit=None, resume=True)`. v1은 v1_full, v2·rag는 v2_full을 읽기 전용으로 연다. Offline은 `KMS_V2_DEADLINE_S=60`, Online은 2.7. v1은 한 번 답하고 다른 체제로 복사한다. 답변 캐시는 `out_dir/cache/<system>_<regime>` 콜드 디렉터리. 재실행은 이미 있는 qid를 건너뛴다. 사내 시스템은 `HttpSystem(url, field_map)`을 `answer_fn`으로 넘긴다.
-- `kms/eval_v2/aggregate.py`: judged·runs·attribution을 모아 `results.json`. `calibration`은 `미보정`. ΔOnto는 체제별로 `v2_minus_rag`, `v1_minus_rag`. 전이 `left_vs_right`의 `0_to_1`은 right가 실패하고 left가 통과한 qid. 군집은 첫 스팬 `doc_id`, 없으면 첫 `neg_certificate` 청크의 문서 접두.
+- `kms/eval_v2/aggregate.py`: judged·runs·attribution을 모아 `results.json`. `calibration`은 `미보정`. ΔOnto는 체제별로 `v2_minus_rag`, `v1_minus_rag`. 전이 `left_vs_right`의 `0_to_1`은 right가 실패하고 left가 통과한 qid. 군집은 첫 스팬 `doc_id`, 없으면 첫 `neg_certificate` 청크의 문서 접두. `pass=None`은 미채점이라 정확도 분모에서 빼고 `n_ungraded`로 표시한다. 지연·폴백률은 미채점 문항도 포함한다.
 - 전체 100문항 실행은 Manager만 한다. 이 워크트리에는 `out/v1_full`·`out/v2_full`이 없어 호출 시 Manager DB 경로를 넘긴다.
 - 소규모 시험: 단위 테스트와 Manager 읽기 전용 DB에서 문항 1개 × v1/v2/rag Offline. 세 응답 모두 status OK, DB mtime 불변.
