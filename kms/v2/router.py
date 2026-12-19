@@ -317,7 +317,9 @@ def answer(conn: sqlite3.Connection, question: str, log: bool = True) -> Answer:
     items, trace["sources"] = _collect_items(conn, question)
     ev = _pack(items)
     lap("collect", t)
-    trace["evidence"] = {"items": len(ev), "chars": sum(len(e["line"]) for e in ev)}
+    trace["evidence"] = {"items": len(ev), "chars": sum(len(e["line"]) for e in ev),
+                         "chunk_ids": [e["chunk_id"] for e in ev if e.get("chunk_id")],
+                         "claim_ids": [e["claim_id"] for e in ev if e.get("claim_id")]}   # for F2/F5 attribution
 
     if not ev:
         a = Answer(question=question, answer="문서에서 근거를 찾지 못했습니다.", status="UNKNOWN", tier="v2", trace=trace)

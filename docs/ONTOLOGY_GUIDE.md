@@ -507,7 +507,7 @@ v1에서는 이 문서를 처리할 수 없다. 금융 시드에 휴가·자격�
 ---
 
 ### 더 보기
-- 설계 근거: 연구 보고서 `deliverables/Ontology_RDB_KMS_Research_Report.md`
+- 설계 근거: 연구 보고서 `research_docs/01_ontology_rdb_kms_architecture/Ontology_RDB_KMS_Research_Report.md`
 - 시스템 구조: `docs/architecture.html`
 - v1 vs v2 비교: `docs/v1_v2_comparison.html`
 - 코드: `kms/v2/upper.py`(상위 온톨로지), `kms/v2/tbox.py`(TBox 생성), `kms/store/gatekeeper.py`(게이트키퍼), `kms/v2/router.py`(질의)
