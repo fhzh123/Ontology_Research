@@ -86,3 +86,10 @@
 - 정성(루브릭 1~5, A/B 순서 섞음): v2 29승, v1 23승, 무 1. v2는 인용·간결성·근거 없는 내용 억제가 우세하고, v1은 정확성·완결성이 조금 앞선다.
 - 비교 HTML: out/compare/index.html = docs/v1_v2_comparison.html(7개 섹션, 오프라인 단일 파일). 재생성은 python -m viz.build_compare
 - 다음 후보: v2 회귀 9문항 원인 분석, 사내 시스템 HttpAnswerer 연결.
+
+## 2026-12-19 EVAL2: Study 2 평가 데이터셋·평가 파이프라인 (Manager)
+- 코드는 `kms/eval_v2/`에 있다. 담당은 corpus·roles·nugget_spec(Manager), generate(E7), qc(E3), schema·cli(E8), judge·attribute(E2), systems·aggregate(E5), quality_v2(E9), report(E1)이다. 순수 RAG 베이스라인은 `kms/baselines/rag.py`(`--ver rag`)이고, v2와 같은 검색기·프롬프트·예산을 쓰며 사실만 뺐다.
+- 데이터셋: 원문만 보고 생성한 후보 500개에서 QC를 거쳐 100문항을 남겼고 `data/eval2/frozen/`에 고정했다(sha256 5cd1b223…). A6 0개, 진짜 A7 0개, Tier 3 0개이고, G5 사람 검토 15문항은 대기 중이다.
+- 오프라인 정확도: v1 0.63, v2 0.76, rag 0.76(ΔOnto 0.00). v2는 A5 0.73 대 0.55로 앞서고 A8 0.47 대 0.71로 뒤진다. 운영 2.7초 체제에서 폴백은 v2 44%, rag 35%다.
+- 상세 내용은 `docs/eval2/RESULTS.md`, HTML은 `docs/eval2/{dataset_pipeline,eval_pipeline,results}.html`에 있다.
+- 다음 할 일: A6·A7·Tier 3를 보강하고, G5 사람 검토와 PPI 보정을 한다. v2에 A8 기권 경로를 만들고(§4.3 후속), 사내 시스템 HttpSystem 연결과 인사 규정 코퍼스 실행을 한다.
