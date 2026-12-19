@@ -246,3 +246,12 @@ def test_reversed_procedure_fails():
     first = dict(kind="step", value="신청", polarity="pos")
     last = dict(kind="step", value="승인", polarity="pos")
     assert not qc._matches([first, last], [last, first], ordered=True)
+
+
+def test_cross_kind_numeric_similarity_does_not_change_fact():
+    amount = dict(kind="value", value="20", unit="초", polarity="pos")
+    assert qc._matches([amount], [dict(kind="text", value="20초", polarity="pos")])
+    assert not qc._matches([amount], [dict(kind="text", value="20분", polarity="pos")])
+    assert not qc._matches([amount], [dict(kind="time", value="20:15", polarity="pos")])
+    rule = dict(kind="entity", value="휴가 규정 제1조", polarity="pos")
+    assert not qc._matches([rule], [rule | dict(value="휴가 규정 제11조")])

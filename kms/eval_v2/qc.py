@@ -167,11 +167,21 @@ def _matches(reference, derived, ordered=False):
         # The shared lexical matcher does not compare units or inequalities.
         if (a.get("comparator") or "eq") != (b.get("comparator") or "eq"):
             return False
-        if a["kind"] in {"value", "count"} and b["kind"] in {"value", "count"}:
-            if a["unit"] != b["unit"]:
+        kinds = {a["kind"], b["kind"]}
+        if kinds & {"value", "count"}:
+            # Cross-kind lexical fallback can match only the first number
+            # (e.g. 20 seconds vs 20:15). Compare full magnitudes and units.
+            if _atom(a)[:2] != _atom(b)[:2]:
                 return False
-        if a["kind"] == b["kind"] == "date" and _norm(a["value"]) != _norm(b["value"]):
+        elif "time" in kinds and len(kinds) != 1:
             return False
+        elif "date" in kinds:
+            if _norm(a["value"]) != _norm(b["value"]):
+                return False
+        elif "time" not in kinds:
+            # Text similarity alone cannot distinguish "제1조" from "제11조".
+            if re.findall(r"\d+", a["value"]) != re.findall(r"\d+", b["value"]):
+                return False
     return True
 
 
