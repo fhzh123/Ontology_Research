@@ -27,3 +27,19 @@
 - `tests/eval_v2/test_schema.py`, `README.md`:
   - Draft 2020-12 메타데이터, A1/A6/A7/A8 조건부 규칙, 오프셋/참조 오류, JSONL 중복 qid, CLI `corpus` 및 `미구현`/위임 호출 단위 테스트.
   - README에 `python -m kms.eval_v2` 실행법 및 역할별 모델 분리 안내 절 추가.
+
+### EVAL2 CLI 어댑터 수정 (2026-12-19)
+- `kms/eval_v2/cli.py`:
+  - `_call_flexible` 동적 인자 추론 제거, Manager 브랜치의 실제 함수 시그니처로 명시적 호출:
+    - `corpus.build_raw_corpus(src_db, dst_db)`
+    - `generate.generate(corpus_path, out_path, target=..., seed=..., doc_ids=..., max_candidates=...)`
+    - `qc.run_qc(corpus_path, candidates_path, out_dir)`
+    - `systems.run_system(sys_name, regime, dataset_path, out_dir, db_path=..., limit=..., resume=...)`
+    - `judge.judge_run(dataset_path, rf, out_path, corpus_db=..., llm=...)`
+    - `attribute.attribute(dataset_path, judged_dir, runs_dir, dbs, out_path=...)`
+    - `quality_v2.build(dbs, out_path)`
+    - `aggregate.aggregate(dataset_path, judged_dir, runs_dir, attribution_path, out_path, n_boot=..., seed=...)`
+    - `report.build_all(out_dir, docs_dir, demo_mode=...)`
+  - 입력 파일·채점/집계/리포트 대상이 없거나 미구현일 때 조용히 `exit 0` 하지 않고 `CliError(SystemExit)`로 0이 아닌 종료 코드(누락 `1`, 미구현 `2`)를 반환하도록 수정.
+- `tests/eval_v2/test_schema.py`:
+  - 비-0 종료 코드 검증 및 실제 `kms.eval_v2` 모듈 함수 전체를 직접 통과하는 E2E 시그니처 검증 테스트 추가 (`pytest tests/eval_v2` 113 passed).
