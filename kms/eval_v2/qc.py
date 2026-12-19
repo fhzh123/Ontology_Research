@@ -15,7 +15,7 @@ import re
 import unicodedata
 from typing import Literal
 
-from pydantic import BaseModel
+from pydantic import BaseModel, create_model
 
 from .corpus import open_corpus
 from .roles import get_role_llm, role_spec
@@ -116,19 +116,47 @@ comparator는 eq/ge/le/range 또는 null. 부정·금지는 neg, 그 외 pos. �
 
 def _atom(n):
     value = _norm(n["value"])
+    unit = _norm(n.get("unit") or "")
+    if n.get("comparator") in {"ge", "le"}:
+        # A parenthetical endpoint description is not part of the percent unit.
+        unit = re.sub(r"^%[(][^()]*(?:상한|하한)[^()]*[)]$", "%", unit)
+    # Verifiers may return a unit in the value instead of its own field.
+    match = re.fullmatch(r"([+-]?[0-9,]+(?:[.]\d+)?)([%가-힣a-z]+)", value)
+    if match and (not unit or unit == match[2]):
+        value, unit = match.groups()
     if re.fullmatch(r"[+-]?\d[\d,]*(?:\.\d+)?", value):
         value = value.replace(",", "")
         if "." in value:
             value = value.rstrip("0").rstrip(".")
-    return (value, _norm(n.get("unit") or ""), n.get("comparator") or "eq", n["polarity"])
+    return (value, unit, n.get("comparator") or "eq", n["polarity"])
+
+
+def _atoms(nuggets):
+    # Normalize an inclusive interval to its two endpoints before matching.
+    # Do not merge unrelated bounds or discard duplicate values.
+    atoms = []
+    for n in nuggets:
+        value, unit, op, polarity = _atom(n)
+        match = re.fullmatch(r"([+-]?[0-9.]+)(%?)~([+-]?[0-9.]+)(%?)", value)
+        if op == "range" and match and match[2] == match[4] and (
+                not unit or not match[2] or match[2] == unit):
+            for number, comparator in ((match[1], "ge"), (match[3], "le")):
+                atoms.append(_atom(dict(value=number, unit=unit or match[2],
+                                        comparator=comparator, polarity=polarity)))
+        else:
+            atoms.append((value, unit, op, polarity))
+    return atoms
+
+
+def _signature(record, result):
+    atoms = _atoms(n.model_dump() for n in result.nuggets)
+    return result.state, atoms if record["archetype"] == "A4" else Counter(atoms)
 
 
 def _same(record, result):
-    if result.state != record["expected_state"]:
-        return False
-    gold = [_atom(n) for n in record["nuggets"] if n["vital"]]
-    actual = [_atom(n.model_dump()) for n in result.nuggets]
-    return gold == actual if record["archetype"] == "A4" else Counter(gold) == Counter(actual)
+    gold = _atoms(n for n in record["nuggets"] if n["vital"])
+    return _signature(record, result) == (record["expected_state"],
+                                           gold if record["archetype"] == "A4" else Counter(gold))
 
 
 def _lcs(record):
@@ -174,7 +202,17 @@ A8은 실제 답을 주면 LEAK. A6은 폐쇄 목록의 예외나 대상 포함�
 원래 폐쇄 목록 자체는 누수가 아니다. 비슷하나 조건·대상이 다른 오답 근거는 NEAR_MISS,
 무관하면 IRRELEVANT. closed_and_outside는 A6에서 spans에 명시된 완전 목록이 질문 범위를
 포괄하고 대상이 밖에 있을 때만 true. 예시 목록이나 검색 무결과는 폐쇄 근거가 아니다."""
-    audits = [_ask(role, prompt, payload, Audit) for role in VERIFIERS]
+    # Fixed named fields make omission or shifting of a label detectable.
+    keys = [f"c{i+1}" for i in range(len(cert))]
+    payload["chunks"] = dict(zip(keys, chunks))
+    label_type = Literal["NEAR_MISS", "LEAK", "IRRELEVANT"]
+    model = create_model("CertificateLabels", closed_and_outside=(bool, ...),
+                         **{key: (label_type, ...) for key in keys})
+    audits = []
+    for role in VERIFIERS:
+        reply = _ask(role, prompt, payload, model)
+        audits.append(Audit(labels=[getattr(reply, key) for key in keys],
+                            closed_and_outside=reply.closed_and_outside))
     if any(len(a.labels) != len(cert) for a in audits):
         raise ValueError("certificate label count mismatch")
     log["audits"] = [a.model_dump() for a in audits]
@@ -228,6 +266,7 @@ def _evaluate(r, index, log):
     else:
         answers = [_read(role, q, spans) for role in VERIFIERS]
         log["derivations"] = [a.model_dump() for a in answers]
+        log["verifiers_agree"] = _signature(r, answers[0]) == _signature(r, answers[1])
         log["roundtrip"] = [_same(r, a) for a in answers]
         qc["g1"] = all(log["roundtrip"])
         if not qc["g1"]:
