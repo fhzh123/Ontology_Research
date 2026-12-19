@@ -158,3 +158,52 @@ def test_cross_field_span_offset_and_reference_checks(tmp_path):
     p.write_text(json.dumps(good, ensure_ascii=False) + "\n" + json.dumps(rec, ensure_ascii=False) + "\n")
     failures = validate_jsonl(p)
     assert "Q0001" in failures  # duplicate qid + bad second record
+
+
+def test_cli_corpus_and_unimplemented_fallbacks(tmp_path, monkeypatch, capsys):
+    import sqlite3
+    import types
+    from kms.eval_v2 import cli
+
+    src_db = tmp_path / "kms.db"
+    c = sqlite3.connect(src_db)
+    c.executescript(
+        "CREATE TABLE document(doc_id TEXT PRIMARY KEY, title TEXT);"
+        "CREATE TABLE chunk(chunk_id TEXT PRIMARY KEY, doc_id TEXT, page INT, text TEXT);"
+        "INSERT INTO document VALUES('D01','문서1');"
+        "INSERT INTO chunk VALUES('D01:p001:001','D01',1,'본문 텍스트');"
+    )
+    c.commit()
+    c.close()
+
+    out_dir = tmp_path / "eval2"
+    res_corpus = cli.main(["corpus", "--out-dir", str(out_dir), "--src-db", str(src_db)])
+    assert res_corpus["chunks"] == 1
+    assert (out_dir / "raw_corpus.db").exists()
+
+    # Force a missing module to verify clean '미구현' fallback
+    orig_resolve = cli._resolve_fn
+    monkeypatch.setattr(cli, "_resolve_fn", lambda mod, names: None)
+    res_gen = cli.main(["generate", "--out-dir", str(out_dir)])
+    out_txt = capsys.readouterr().out
+    assert res_gen["status"] == "not_implemented"
+    assert "미구현" in out_txt
+
+    # Verify delegation when module function exists
+    called = {}
+
+    def fake_tier_a(dbs, out_path):
+        called["dbs"] = dbs
+        called["out_path"] = out_path
+        return {"ok": True}
+
+    fake_mod = types.SimpleNamespace(build=fake_tier_a)
+    monkeypatch.setattr(
+        cli,
+        "_resolve_fn",
+        lambda mod, names: getattr(fake_mod, "build") if mod == "kms.eval_v2.quality_v2" else orig_resolve(mod, names),
+    )
+    res_ta = cli.main(["tierA", "--out-dir", str(out_dir)])
+    assert res_ta == {"ok": True}
+    assert called["out_path"] == out_dir / "gate_tierA.json"
+

@@ -35,6 +35,24 @@ python -m kms.cli viz --ver v2
 | 응답 지연 / LLM 옵션 | 기본 호출(thinking 기본값, SDK/JSON 재시도 활성) | 3초 이내 목표: `fast=True`(thinking OFF, SDK·JSON 재시도 0회, `timeout` 마감시각), 검증 실패 시 재호출 없이 `PARTIAL` 강등 |
 | 산출물 경로 | `out/v1/` (전체 빌드 보존본: `out/v1_full/`) | `out/v2/` (TBox 제안·승인 파일 `tbox_proposal.json` / `tbox_approved.json` 포함) |
 
+## Study 2 평가 파이프라인 (`kms.eval_v2`)
+온톨로지-블라인드 데이터셋 합성(OntoBench-Gen/QC, A1–A8 · G1–G5)부터 `v1`/`v2`/`rag` Offline·Online 실행, OntoJudge-v2(L1–L3) 채점, F0–F6 실패 귀속, Tier-A 구조 게이트, HTML 리포트 생성까지 단계별로 실행한다(산출물 기본 경로: `out/eval2/`, HTML: `docs/eval2/`).
+
+```bash
+python -m kms.eval_v2 corpus      # document+chunk만 복사한 방화벽 코퍼스(out/eval2/raw_corpus.db) 생성
+python -m kms.eval_v2 generate    # OntoBench-Gen: A1~A8 후보 합성 (candidates.jsonl)
+python -m kms.eval_v2 qc          # OntoBench-QC: G1~G5 + JSON Schema 검증 (eval_dataset_v2.jsonl)
+python -m kms.eval_v2 run         # v1 / v2 / rag × offline(60s) / online(2.7s) 응답 수집 (runs/*.jsonl)
+python -m kms.eval_v2 judge       # OntoJudge-v2(L1~L3) 문항별 판정 (judged/*.jsonl)
+python -m kms.eval_v2 attribute   # F0~F6 실패 귀속 워터폴 (attribution.jsonl)
+python -m kms.eval_v2 tierA       # LLM 0회 Tier-A 구조 품질 게이트 (gate_tierA.json)
+python -m kms.eval_v2 aggregate   # 정확도·신뢰구간·지연·ΔOnto·전이 집계 (results.json, 미보정 표기)
+python -m kms.eval_v2 report      # 정적 HTML 3종 생성 (docs/eval2/{dataset_pipeline,eval_pipeline,results}.html)
+python -m kms.eval_v2 all         # 전체 단계 순차 실행
+```
+- 소규모 시험 옵션: `--target N`, `--limit N`, `--systems v2 rag`, `--regimes offline`, `--out-dir <경로>`.
+- 역할별 모델 분리(`KMS_EVAL2_<ROLE>=provider:model`로 재정의 가능): `generator`(gpt-5.1), `verifier_a`(claude-haiku-5-5), `verifier_b`(gpt-4.1-mini), `judge`(claude-sonnet-5-5), `reader`(claude-haiku-5-5).
+
 ## 산출물 (`KMS_OUT_DIR`, 기본 `out/<ver>/`, git 미추적)
 | 경로 | 내용 |
 |---|---|
@@ -52,7 +70,8 @@ python -m kms.cli viz --ver v2
 | `kms/ingest/` | PDF 파싱, OCR, 청크, FTS (공용 코어) |
 | `kms/extract/`, `kms/ontology/` | 추출 유틸, TTL/SHACL 내보내기, 품질지표 (공용 코어) |
 | `kms/store/` | DB, Gatekeeper(스팬 검증 + 6분류 라우팅), closure, 시맨틱 뷰, Tier-1 조회 |
-| `kms/eval/` | 평가 하네스 및 버전/사내 시스템 비교 (`compare.py`) |
+| `kms/eval/` | v1/v2 58문항 개발 평가 하네스 및 버전/사내 시스템 비교 (`compare.py`) |
+| `kms/eval_v2/`, `kms/baselines/` | Study 2 온톨로지-블라인드 데이터셋·평가 파이프라인 및 순수 청크 RAG 베이스라인 |
 | `viz/` | HTML 탐색기 |
 | `tests/` | pytest (`pytest tests`) |
 | `research_docs/` | 심층 연구 보고서 및 검증 원장 아카이브 (`01_*` KMS 아키텍처, `02_*` 온톨로지 평가·데이터셋 파이프라인) |
