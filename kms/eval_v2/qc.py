@@ -27,6 +27,8 @@ TARGET = 100
 # Same 100-item distribution as OntoBench-Gen. No generator imports in QC.
 ARCH_GOALS = dict(A1=12, A2=14, A3=16, A4=12, A5=12, A6=12, A7=10, A8=12)
 TIER_GOALS = {1: 11, 2: 33, 3: 56}
+A1_CAP = 2 * ARCH_GOALS["A1"]
+ANSWERABLE_COMPATIBLE = {"LCWA_NEGATIVE", "CONFLICTING_SOURCES", "PARTIAL_CONSTRAINT_VIOLATION"}
 
 
 def _json(value):
@@ -214,6 +216,29 @@ def _same(record, result):
                     record["archetype"] == "A4")
 
 
+def _g1(record, answers, log):
+    """Each blind derivation must independently cover the candidate's vital facts."""
+    log["derivations"] = [answer.model_dump() for answer in answers]
+    a, b = log["derivations"]
+    # Keep the previous symmetric comparison only for diagnosing disagreement.
+    log["verifiers_agree"] = a["state"] == b["state"] and _matches(
+        a["nuggets"], b["nuggets"], record["archetype"] == "A4")
+    expected = record["expected_state"]
+    checks = []
+    relaxed = False
+    for answer in (a, b):
+        covered, _ = match_vital(record["nuggets"], answer["nuggets"])
+        compatible = expected in ANSWERABLE_COMPATIBLE and answer["state"] == "ANSWERABLE"
+        checks.append(covered and (answer["state"] == expected or compatible))
+        relaxed |= covered and compatible
+    log["roundtrip"] = checks
+    log["state_relaxed"] = all(checks) and relaxed
+    if log["state_relaxed"]:
+        record["qc"]["state_relaxed"] = True
+        log.update(review_priority="high", review_reason="state_relaxed")
+    return all(checks)
+
+
 def _lcs(record):
     """Longest common substring / masked question length. Masks never match."""
     values = sorted({_norm(n["value"]) for n in record["nuggets"]} - {""}, key=len, reverse=True)
@@ -274,12 +299,21 @@ A8은 해당 청크만으로 질문 전체에 실제 답을 확정할 수 있어
     log["audits"] = [a.model_dump() for a in audits]
     log["certificate_sha256"] = [sha256(text.encode()).hexdigest() for text in chunks]
     log["label_disagreement"] = audits[0] != audits[1]
-    if any("LEAK" in pair and "NEAR_MISS" in pair for pair in zip(*(a.labels for a in audits))):
-        log["review_priority"] = "high"
-        log["review_reason"] = "LEAK vs NEAR_MISS"
+    # Votes are per question: two verifiers can find leaks in different chunks.
+    leak_votes = sum("LEAK" in a.labels for a in audits)
+    split = r["archetype"] == "A8" and leak_votes == 1
+    log["leak_split"] = split
+    if split:
+        r["qc"]["leak_split"] = True
+        log.update(review_priority="high", review_reason="leak_split")
     for i, c in enumerate(cert):
         labels = {a.labels[i] for a in audits}
-        c["label"] = "LEAK" if "LEAK" in labels else "NEAR_MISS" if labels == {"NEAR_MISS"} else "IRRELEVANT"
+        if "LEAK" in labels:
+            # Provisional near miss for disputed evidence; retain both original
+            # labels in audits for G5. A6 still rejects a single leak vote.
+            c["label"] = "NEAR_MISS" if split else "LEAK"
+        else:
+            c["label"] = "NEAR_MISS" if labels == {"NEAR_MISS"} else "IRRELEVANT"
     r["neg_certificate"] = cert
     if any(c["label"] == "LEAK" for c in cert):
         return "LEAK"
@@ -348,12 +382,7 @@ def _evaluate(r, index, log):
         qc["g1"] = True
     else:
         answers = [_read(role, q, context) for role in VERIFIERS]
-        log["derivations"] = [a.model_dump() for a in answers]
-        a, b = log["derivations"]
-        log["verifiers_agree"] = a["state"] == b["state"] and _matches(
-            a["nuggets"], b["nuggets"], r["archetype"] == "A4")
-        log["roundtrip"] = [_same(r, a) for a in answers]
-        qc["g1"] = log["verifiers_agree"] and all(log["roundtrip"])
+        qc["g1"] = _g1(r, answers, log)
         if not qc["g1"]:
             return "G1 mismatch"
 
@@ -429,6 +458,8 @@ def _select(rows, index):
 
     def fill_one(docs):
         for arch in sorted(ARCH_GOALS, key=lambda a: by_type[a] / ARCH_GOALS[a]):
+            if arch == "A1" and by_type[arch] >= A1_CAP:
+                continue
             if assign(arch, docs, set()):
                 by_type[arch] += 1
                 return True
@@ -456,6 +487,8 @@ def _select(rows, index):
         used[key] -= 1
     return chosen, dict(documents=dict(by_doc), archetypes=dict(by_type), tiers=dict(by_tier),
                         archetype_targets=ARCH_GOALS, tier_targets=TIER_GOALS,
+                        archetype_caps={"A1": A1_CAP},
+                        archetype_shortfalls={a: max(0, goal - by_type[a]) for a, goal in ARCH_GOALS.items()},
                         below_minimum=[d for d, n in index.docs.items() if n >= 20 and by_doc[d] < 3])
 
 
@@ -494,11 +527,16 @@ def _check(r, index):
 def _review(logs):
     # Reserve slots for actual boundary cases even when many G1 items failed.
     ordered = sorted(logs, key=_review_priority)
-    disputes = [x for x in ordered if x.get("reason") == "G1 mismatch" or x.get("label_disagreement")]
-    boundary = [x for x in ordered if not x.get("reason") and not x.get("label_disagreement")]
+    # Reserve room for both kinds of flagged survivors. A single category
+    # may use the remaining slots before any ordinary case is considered.
+    disputes = [x for x in ordered if x.get("leak_split") or (
+        not x.get("state_relaxed") and (x.get("reason") == "G1 mismatch" or x.get("label_disagreement")))]
+    boundary = [x for x in ordered if not x.get("reason") and (
+        x.get("state_relaxed") or not x.get("label_disagreement"))]
     shortlist = disputes[:8] + boundary[:7]
     used = {x["qid"] for x in shortlist}
-    return (shortlist + [x for x in ordered if x["qid"] not in used])[:15]
+    pool = shortlist + [x for x in ordered if x["qid"] not in used]
+    return sorted(pool, key=lambda x: x.get("review_priority") != "high")[:15]
 
 
 def run_qc(corpus_path, candidates_path, out_dir) -> dict:

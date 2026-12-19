@@ -106,7 +106,7 @@ def test_unknown_is_audited_not_rejected_by_g1(index, monkeypatch, label, reason
 
     def ask(role, instruction, payload, model):
         if "chunks" in payload:
-            return model(c1=label if role == "verifier_a" else "NEAR_MISS",
+            return model(c1=label,
                             closed_and_outside=False)
         assert role == "reader"
         return qc.Reading(state="UNKNOWN_ABSTAIN", nuggets=[])
@@ -236,14 +236,14 @@ def test_g1_shared_match_ignores_background_but_keeps_distinct_facts():
     assert not qc._matches([amount], [amount | dict(vital=False)])
 
 
-def test_independent_verifiers_must_also_match_each_other(index, monkeypatch):
+def test_verifier_disagreement_is_diagnostic_only(index, monkeypatch):
     # Both derived phrases contain the candidate, but not one another.
     r = example()
     r["nuggets"][0]["value"] = "탭"
     answers = iter([reading("인사 탭"), reading("관리 탭")])
-    monkeypatch.setattr(qc, "_read", lambda *args: next(answers))
+    monkeypatch.setattr(qc, "_read", lambda role, *args: reading() if role == "reader" else next(answers))
     log = {}
-    assert qc._evaluate(r, index, log) == "G1 mismatch"
+    assert qc._evaluate(r, index, log) is None
     assert log["roundtrip"] == [True, True]
     assert not log["verifiers_agree"]
 
@@ -298,7 +298,9 @@ def test_leak_vs_near_miss_has_priority_without_qid_special_case(index, monkeypa
     monkeypatch.setattr(qc, "_ask", lambda role, instruction, payload, model: model(
         c1="LEAK" if role == "verifier_a" else "NEAR_MISS", closed_and_outside=False))
     log = {"qid": "Q9999"}
-    assert qc._audit(r, index, log) == "LEAK"
+    assert qc._audit(r, index, log) is None
+    assert log["leak_split"] and r["qc"]["leak_split"]
+    assert r["neg_certificate"][0]["label"] == "NEAR_MISS"
     assert log["review_priority"] == "high"
     assert qc._review([dict(qid=str(i), reason="G1 mismatch") for i in range(20)] + [log])[0] == log
 
@@ -320,3 +322,81 @@ def test_null_comparator_preserves_normalized_value_unit_and_polarity():
         assert not qc._matches([n], [bound | change])
     state = dict(kind="state", value="DISALLOWED", comparator=None, polarity="neg")
     assert not qc._matches([state], [state | dict(polarity="pos")])
+
+
+@pytest.mark.parametrize("state", ["LCWA_NEGATIVE", "CONFLICTING_SOURCES", "PARTIAL_CONSTRAINT_VIOLATION"])
+def test_g1_compatible_state_requires_two_independent_coverings(state):
+    r = example() | dict(expected_state=state)
+    exact = reading().model_copy(update={"state": state})
+    extra = reading()
+    extra.nuggets.insert(0, reading("background").nuggets[0])
+    log = {}
+    assert qc._g1(r, [exact, extra], log)
+    assert not log["verifiers_agree"]
+    assert log["state_relaxed"] and r["qc"]["state_relaxed"]
+    assert log["review_priority"] == "high"
+    assert not qc._same(r, extra)  # reader scoring stays strict
+    missing = {}
+    assert not qc._g1(example() | dict(expected_state=state), [exact, reading("other")], missing)
+    assert not missing["state_relaxed"]
+
+
+@pytest.mark.parametrize("state", ["UNKNOWN_ABSTAIN", "LCWA_NEGATIVE", "CONFLICTING_SOURCES",
+                                   "PARTIAL_CONSTRAINT_VIOLATION"])
+def test_g1_rejects_reverse_state_change_even_with_correct_nuggets(state):
+    result = reading().model_copy(update={"state": state})
+    assert not qc._g1(example(), [reading(), result], {})
+
+
+def test_g1_extra_answers_allowed_but_no_reusing_one_atom():
+    r = example()
+    extra = reading()
+    extra.nuggets.extend(reading("extra").nuggets)
+    assert qc._g1(r, [extra, reading()], {})
+    r["nuggets"] *= 2
+    assert not qc._g1(r, [extra, reading()], {})
+
+
+@pytest.mark.parametrize("arch,votes,expected", [
+    ("A8", (["LEAK", "IRRELEVANT"], ["IRRELEVANT", "LEAK"]), "LEAK"),
+    ("A8", (["IRRELEVANT", "IRRELEVANT"], ["LEAK", "IRRELEVANT"]), None),
+    ("A6", (["NEAR_MISS", "IRRELEVANT"], ["LEAK", "IRRELEVANT"]), "LEAK"),
+])
+def test_leak_votes_apply_to_the_entire_question(arch, votes, expected, monkeypatch):
+    index = SimpleNamespace(rows={c: dict(text=c) for c in ("x", "y")})
+    r = example() | dict(archetype=arch, neg_certificate=[
+        dict(chunk_id="x", rank=1), dict(chunk_id="y", rank=2)])
+
+    def ask(role, instruction, payload, model):
+        labels = votes[qc.VERIFIERS.index(role)]
+        return model(c1=labels[0], c2=labels[1], closed_and_outside=True)
+
+    monkeypatch.setattr(qc, "_ask", ask)
+    log = {}
+    assert qc._audit(r, index, log) == expected
+    assert tuple(a["labels"] for a in log["audits"]) == votes
+    assert log["leak_split"] == (expected is None)
+    if expected is None:
+        assert r["qc"]["leak_split"]
+        assert r["neg_certificate"][0]["label"] == "NEAR_MISS"
+
+
+def test_selection_caps_a1_even_when_other_types_are_unavailable():
+    index = SimpleNamespace(rows={}, docs={str(d): 100 for d in range(6)})
+    rows = []
+    for i in range(140):
+        r = example(i)
+        r["spans"][0]["doc_id"] = str(i % 6)
+        r.update(tier=1, archetype="A1" if i < 120 else "A3")
+        rows.append(r)
+    selected, counts = qc._select(rows, index)
+    assert len(selected) == 44
+    assert counts["archetypes"] == {"A1": 24, "A3": 20}
+    assert counts["archetype_shortfalls"] == dict(qc.ARCH_GOALS, A1=0, A3=0)
+
+
+def test_g5_fills_from_both_high_priority_categories_before_ordinary_cases():
+    logs = [dict(qid=str(i), reason="G1 mismatch") for i in range(20)]
+    logs.extend(dict(qid=f"s{i}", state_relaxed=True, review_priority="high") for i in range(14))
+    logs.append(dict(qid="split", label_disagreement=True, leak_split=True, review_priority="high"))
+    assert {x["qid"] for x in qc._review(logs)} == {x["qid"] for x in logs[-15:]}
