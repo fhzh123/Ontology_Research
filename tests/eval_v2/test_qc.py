@@ -1,0 +1,193 @@
+import json
+from hashlib import sha1, sha256
+from types import SimpleNamespace
+
+import pytest
+
+from kms.eval_v2 import qc
+from tests.eval_v2.test_firewall import _mini_kms
+
+
+def example(i=1):
+    return dict(qid=f"Q{i:04d}", archetype="A1", question="인사 지침상 명칭은?",
+                scope=dict(subject="직원", predicate="명칭", as_of=None, conditions=[]),
+                expected_state="ANSWERABLE", reference_answer="hello",
+                nuggets=[dict(nid="n1", kind="text", value="hello", unit=None,
+                              comparator=None, polarity="pos", vital=True, span_ids=["s1"])],
+                spans=[dict(sid="s1", chunk_id="D01:p001:001", doc_id="D01", page=1,
+                            start=0, end=5, text="hello", sha1=sha1(b"hello").hexdigest())],
+                proof_groups=[["s1"]], neg_certificate=[],
+                gen=dict(model="openai:gpt-5.1", anchor_type="text", anchor_chunk="D01:p001:001",
+                         prompt_sha1="a"*40), tier=None, sni=None,
+                qc=dict(g1=None, g2=None, g3=None, g4=None, g5="pending"))
+
+
+def reading(value="hello"):
+    return qc.Reading(state="ANSWERABLE", nuggets=[qc.Atom(value=value, polarity="pos")])
+
+
+@pytest.fixture
+def index(tmp_path):
+    return qc.Index(_mini_kms(tmp_path / "fixture.db"))
+
+
+def test_g1_is_blind_and_multiset_preserves_duplicates(index, monkeypatch):
+    calls = []
+
+    def ask(role, instruction, payload, model):
+        assert set(payload) == {"question", "evidence"}
+        calls.append(role)
+        return reading("hello" if role == "verifier_a" else "other")
+
+    monkeypatch.setattr(qc, "_ask", ask)
+    assert qc._evaluate(example(), index, {}) == "G1 mismatch"
+    assert calls == ["verifier_a", "verifier_b"]
+    r = example()
+    r["nuggets"] *= 2
+    assert not qc._same(r, reading())
+
+
+def test_lcs_rewrite_once_and_retain_shortcut(index, monkeypatch):
+    r = example()
+    r["question"] = "hell"
+    r["nuggets"][0]["value"] = "world"
+    rewrites = []
+
+    def ask(role, instruction, payload, model):
+        if model is qc.Rewrite:
+            rewrites.append(payload)
+            return qc.Rewrite(question="hell?")
+        return reading("world")
+
+    monkeypatch.setattr(qc, "_ask", ask)
+    log = {}
+    assert qc._evaluate(r, index, log) is None
+    assert len(rewrites) == 1 and log["lcs_after"] > 0.25
+    assert log["shortcut"] and r["tier"] == 1 and r["sni"] == 0
+    assert r["qc"]["g5"] == "pending"
+    assert qc._lcs(example() | {"question": "hello"}) == 0
+
+
+def test_ablations_are_separate_and_top1_only_demotes(index, monkeypatch):
+    r = example()
+    r.update(archetype="A3", question="hello")
+    r["spans"].append(r["spans"][0] | dict(sid="s2", text="he", end=2,
+                                            sha1=sha1(b"he").hexdigest()))
+    calls = []
+
+    def read(role, q, evidence):
+        if role == "reader":
+            calls.append(evidence)
+        return reading()
+
+    monkeypatch.setattr(qc, "_read", read)
+    assert qc._evaluate(r, index, {}) is None
+    assert calls == [["hello"], ["he"], ["hello"], ["hello"], ["hello", "he"]]
+    assert qc._tier(r, True, False, [False, False], False) == (2, 1)
+    r["spans"][1]["page"] = 2
+    assert qc._tier(r, True, False, [False, False], False) == (3, 1)
+    assert qc._tier(r, True, False, [True, False], False) == (2, 0.5)
+    assert qc._tier(r, True, False, [False, False], True)[0] == 1
+
+
+@pytest.mark.parametrize("label,reason", [
+    ("NEAR_MISS", None), ("LEAK", "LEAK"), ("IRRELEVANT", "no upper-quartile near miss")])
+def test_unknown_is_audited_not_rejected_by_g1(index, monkeypatch, label, reason):
+    r = example()
+    r.update(archetype="A8", expected_state="UNKNOWN_ABSTAIN", nuggets=[], spans=[], proof_groups=[],
+             neg_certificate=[dict(chunk_id="D01:p001:001", rank=1, score=1, label=None)])
+
+    def ask(role, instruction, payload, model):
+        if model is qc.Audit:
+            return qc.Audit(labels=[label if role == "verifier_a" else "NEAR_MISS"],
+                            closed_and_outside=False)
+        assert role == "reader"
+        return qc.Reading(state="UNKNOWN_ABSTAIN", nuggets=[])
+
+    monkeypatch.setattr(qc, "_ask", ask)
+    log = {}
+    assert qc._evaluate(r, index, log) == reason
+    assert log["g1_deferred"]
+    if not reason:
+        assert r["tier"] == 1 and r["sni"] == 0
+
+
+def test_negative_requires_explicit_closure(index, monkeypatch):
+    r = example()
+    r.update(archetype="A6", neg_certificate=[dict(chunk_id="D01:p001:001", rank=1)])
+    monkeypatch.setattr(qc, "_ask", lambda *a: qc.Audit(labels=["IRRELEVANT"], closed_and_outside=False))
+    assert qc._audit(r, index, {}) == "invalid closure"
+
+
+@pytest.mark.parametrize("change", [dict(end=6), dict(page=2), dict(sha1="bad"), dict(text="HELLO")])
+def test_invalid_span_precedes_llm(index, change):
+    r = example()
+    r["spans"][0].update(change)
+    with pytest.raises(ValueError, match="span mismatch"):
+        qc._evaluate(r, index, {})
+
+
+def test_selection_keeps_rag_solvable_items_and_document_floors():
+    index = SimpleNamespace(rows={}, docs={str(d): 21 for d in range(7)})
+    rows = []
+    for i in range(210):
+        r = example(i)
+        r["spans"][0]["doc_id"] = str(i % 7)
+        r.update(tier=1, archetype=f"A{i%8+1}")
+        rows.append(r)
+    selected, counts = qc._select(rows, index)
+    assert len(selected) == 100
+    assert all(3 <= n <= 20 for n in counts["documents"].values())
+    assert len(counts["archetypes"]) == 8
+
+
+def test_files_and_manifest(tmp_path, monkeypatch):
+    raw = _mini_kms(tmp_path / "fixture.db")
+    source = tmp_path / "candidates.jsonl"
+    source.write_text("".join(json.dumps(example(i))+"\n" for i in range(1, 18)))
+    monkeypatch.setattr(qc, "_read", lambda *a: reading())
+    manifest = qc.run_qc(raw, source, tmp_path)
+    data = (tmp_path / "eval_dataset_v2.jsonl").read_bytes()
+    assert manifest["selected"] == 17
+    assert manifest["dataset_sha256"] == sha256(data).hexdigest()
+    assert manifest["review_pending"] == 15
+    assert len((tmp_path / "review_queue.jsonl").read_text().splitlines()) == 15
+    assert all(json.loads(row)["qc"]["g5"] == "pending" for row in data.splitlines())
+
+
+def test_review_queue_includes_disputes_and_boundaries():
+    logs = [dict(qid=str(i), reason="G1 mismatch" if i < 20 else None,
+                 lcs_after=0.24, shortcut=False) for i in range(40)]
+    review = qc._review(logs)
+    assert len(review) == len({r["qid"] for r in review}) == 15
+    assert sum(r["reason"] is None for r in review) == 7
+
+
+def test_near_miss_below_quartile_cannot_certify_unknown(monkeypatch):
+    index = SimpleNamespace(rows={str(i): {"text": str(i)} for i in range(20)})
+    cert = [dict(chunk_id=str(i), rank=i+1) for i in range(20)]
+    r = example() | dict(archetype="A8", spans=[], nuggets=[], neg_certificate=cert)
+    labels = ["IRRELEVANT"] * 20
+    labels[5] = "NEAR_MISS"
+    monkeypatch.setattr(qc, "_ask", lambda *a: qc.Audit(labels=labels, closed_and_outside=False))
+    assert qc._audit(r, index, {}) == "no upper-quartile near miss"
+    labels[4] = "NEAR_MISS"
+    assert qc._audit(r, index, {}) is None
+
+
+def test_rare_type_can_displace_another_in_full_document():
+    index = SimpleNamespace(rows={}, docs={str(d): 100 for d in range(6)})
+    rows = []
+    for d in index.docs:
+        for arch in qc.ARCH_GOALS:
+            if arch == "A7" and d != "0":
+                continue
+            for _ in range(15):
+                r = example(len(rows))
+                r["spans"][0]["doc_id"] = d
+                r.update(archetype=arch, tier=2)
+                rows.append(r)
+    _, counts = qc._select(rows, index)
+    assert counts["archetypes"] == qc.ARCH_GOALS
+    assert max(counts["documents"].values()) <= 20
+    assert counts["below_minimum"] == []
