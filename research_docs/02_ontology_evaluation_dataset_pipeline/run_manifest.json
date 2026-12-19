@@ -18,7 +18,7 @@
     "All inspections of the user's v1/v2 codebase (/tmp/ontology_v2_codebase) and SQLite databases (v1, v1_full, v2, v2_full) were strictly read-only (mode=ro&immutable=1, SHA-256 verified invariant before and after).",
     "A 'Good Ontology' in an enterprise Docs-to-RDB KMS is evaluated across arbitrary domains (Finance, Healthcare/Clinical, HR/Legal, Manufacturing/IT SOPs, B2B SaaS) without assuming a pre-existing human gold ontology (v1) exists in new domains.",
     "Evaluation dataset generation MUST enforce a hard process/SQLite-authorizer firewall blocking TBox/ABox tables (onto_class, onto_property, entity, claim, tbox_proposal.json) to prevent tautological self-evaluation.",
-    "Statistical calibration (Prediction-Powered Inference / Stratified Cluster-Bootstrap) requires a fresh held-out human-annotated calibration split disjoint from prompt/rule-tuning data; metrics computed on the existing 58 golden_cqs.jsonl items are explicitly labeled in-sample development diagnostics."
+    "Statistical calibration (Prediction-Powered Inference / Stratified Cluster-Bootstrap) requires a fresh held-out human-annotated calibration split disjoint from prompt/rule-tuning data; git/codebase provenance audit (commit 30c597d, TASKS/E5_eval.md, notes/ENGINEER_5.md) confirmed that the existing 58 golden_cqs.jsonl items were synthesized offline by coding agent Engineer_5 from pre-OCR pymupdf text (0% human verification in the current Author-Answerer-Judge loop) and are explicitly labeled in-sample development diagnostics."
   ],
   "herdr_team_topology": [
     {
