@@ -267,8 +267,8 @@ def test_omitted_comparator_is_not_an_explicit_equality():
     lower = dict(kind="value", value="60", unit="%", comparator="ge", polarity="pos")
     upper = dict(lower, value="400", comparator="le")
     assert qc._matches([lower, upper], [dict(lower, comparator=None), dict(upper, comparator=None)])
-    assert not qc._matches([lower], [dict(lower, comparator=None)])
-    assert not qc._matches([lower, upper], [dict(upper, comparator=None), dict(lower, comparator=None)])
+    assert qc._matches([lower], [dict(lower, comparator=None)])
+    assert qc._matches([dict(lower, comparator=None)], [lower])
     assert not qc._matches([lower], [dict(lower, comparator="eq")])
     assert not qc._matches([lower], [dict(lower, comparator="le")])
 
@@ -301,3 +301,22 @@ def test_leak_vs_near_miss_has_priority_without_qid_special_case(index, monkeypa
     assert qc._audit(r, index, log) == "LEAK"
     assert log["review_priority"] == "high"
     assert qc._review([dict(qid=str(i), reason="G1 mismatch") for i in range(20)] + [log])[0] == log
+
+
+def test_time_interval_implies_range_and_preserves_explicit_conflicts():
+    t = dict(kind="time", value="08:30-18:00", comparator=None, polarity="pos")
+    assert qc._canonical([t])[0]["comparator"] == "range"
+    assert qc._matches([t], [dict(t, comparator="range")])
+    assert not qc._matches([t], [dict(t, comparator="ge")])
+    assert not qc._matches([t], [dict(t, value="08:30-18:01")])
+    assert not qc._matches([t], [dict(t, polarity="neg")])
+
+
+def test_null_comparator_preserves_normalized_value_unit_and_polarity():
+    n = dict(kind="value", value="1,000", unit="원", comparator=None, polarity="pos")
+    bound = dict(n, value="1000.00", comparator="le")
+    assert qc._matches([n], [bound])
+    for change in [dict(value="999"), dict(unit="달러"), dict(polarity="neg")]:
+        assert not qc._matches([n], [bound | change])
+    state = dict(kind="state", value="DISALLOWED", comparator=None, polarity="neg")
+    assert not qc._matches([state], [state | dict(polarity="pos")])

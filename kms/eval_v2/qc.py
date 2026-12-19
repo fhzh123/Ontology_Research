@@ -18,7 +18,7 @@ from typing import Literal
 from pydantic import BaseModel, create_model
 
 from .corpus import open_corpus
-from .nugget_spec import SPEC_KO, match_vital
+from .nugget_spec import SPEC_KO, canon, match_vital
 from .roles import get_role_llm, role_spec
 from .schema import validate
 
@@ -137,7 +137,7 @@ def _atom(n):
         value = value.replace(",", "")
         if "." in value:
             value = value.rstrip("0").rstrip(".")
-    return (value, unit, n.get("comparator") or "eq", n["polarity"])
+    return (value, unit, n.get("comparator"), n["polarity"])
 
 
 def _canonical(nuggets):
@@ -146,6 +146,9 @@ def _canonical(nuggets):
     for n in nuggets:
         if not n.get("vital", True):
             continue
+        if n["kind"] == "time" and n.get("comparator") is None:
+            if re.fullmatch(r"\d{2}:\d{2}-\d{2}:\d{2}", canon(n)[1]):
+                n = dict(n, comparator="range")
         if n["kind"] not in {"value", "count"}:
             atoms.append(n)
             continue
@@ -167,31 +170,31 @@ def _matches(reference, derived, ordered=False):
     ok, pairs = match_vital(left, right)
     if not ok:
         return False
-    # Some readers emit an ordered pair of numeric endpoints without
-    # comparator tags. Require the same ordered lower/upper pair in that case.
-    def bounds(items):
-        return (len(items) == 2 and all(x["kind"] == "value" for x in items)
-                and [x.get("comparator") for x in items] == ["ge", "le"]
-                and items[0]["unit"] == items[1]["unit"])
-
-    endpoints = ((bounds(left) and all(x.get("comparator") is None for x in right))
-                 or (bounds(right) and all(x.get("comparator") is None for x in left)))
     for i, j in pairs:
         a, b = left[i], right[j]
         if ordered and i != j:
             return False
-        # The shared lexical matcher does not compare units or inequalities.
-        if (a.get("comparator") or "eq") != (b.get("comparator") or "eq"):
-            if not endpoints or i != j:
-                return False
+        if a["polarity"] != b["polarity"]:
+            return False
         kinds = {a["kind"], b["kind"]}
+        ca, cb = a.get("comparator"), b.get("comparator")
+        if ca != cb:
+            if ca is not None and cb is not None:
+                return False
+            # A missing comparator cannot turn a fuzzy lexical hit into
+            # an exact value or make mismatched units interchangeable.
+            if not kinds & {"value", "count"} and (
+                canon(a)[1] != canon(b)[1] or _norm(a.get("unit") or "") != _norm(b.get("unit") or "")
+            ):
+                return False
         if kinds & {"value", "count"}:
             # Cross-kind lexical fallback can match only the first number
             # (e.g. 20 seconds vs 20:15). Compare full magnitudes and units.
             if _atom(a)[:2] != _atom(b)[:2]:
                 return False
-        elif "time" in kinds and len(kinds) != 1:
-            return False
+        elif "time" in kinds:
+            if len(kinds) != 1 or _norm(a.get("unit") or "") != _norm(b.get("unit") or ""):
+                return False
         elif "date" in kinds:
             if _norm(a["value"]) != _norm(b["value"]):
                 return False
