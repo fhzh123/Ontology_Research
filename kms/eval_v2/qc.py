@@ -149,7 +149,7 @@ def _canonical(nuggets):
             for number, comparator in ((match[1], "ge"), (match[3], "le")):
                 atoms.append(dict(n, value=number, unit=unit or match[2], comparator=comparator))
         else:
-            atoms.append(dict(n, value=value, unit=unit, comparator=op))
+            atoms.append(dict(n, value=value, unit=unit))
     return atoms
 
 
@@ -160,13 +160,23 @@ def _matches(reference, derived, ordered=False):
     ok, pairs = match_vital(left, right)
     if not ok:
         return False
+    # Some readers emit an ordered pair of numeric endpoints without
+    # comparator tags. Require the same ordered lower/upper pair in that case.
+    def bounds(items):
+        return (len(items) == 2 and all(x["kind"] == "value" for x in items)
+                and [x.get("comparator") for x in items] == ["ge", "le"]
+                and items[0]["unit"] == items[1]["unit"])
+
+    endpoints = ((bounds(left) and all(x.get("comparator") is None for x in right))
+                 or (bounds(right) and all(x.get("comparator") is None for x in left)))
     for i, j in pairs:
         a, b = left[i], right[j]
         if ordered and i != j:
             return False
         # The shared lexical matcher does not compare units or inequalities.
         if (a.get("comparator") or "eq") != (b.get("comparator") or "eq"):
-            return False
+            if not endpoints or i != j:
+                return False
         kinds = {a["kind"], b["kind"]}
         if kinds & {"value", "count"}:
             # Cross-kind lexical fallback can match only the first number
@@ -233,7 +243,8 @@ def _audit(r, index, log):
     payload = {"question": r["question"], "type": r["archetype"],
                "spans": [s["text"] for s in r["spans"]], "chunks": chunks}
     prompt = """각 chunks 항목을 순서대로 하나씩 분류한다. 질문과 같은 조건인지 확인한다.
-A8은 실제 답을 주면 LEAK. A6은 폐쇄 목록의 예외나 대상 포함을 입증할 때만 LEAK이며
+A8은 해당 청크만으로 질문 전체에 실제 답을 확정할 수 있어야 LEAK.
+일부 조건별 설명만 있고 질문이 묻는 결합 결과·우선순위·예외가 빠지면 NEAR_MISS로 판정한다. A6은 폐쇄 목록의 예외나 대상 포함을 입증할 때만 LEAK이며
 원래 폐쇄 목록 자체는 누수가 아니다. 비슷하나 조건·대상이 다른 오답 근거는 NEAR_MISS,
 무관하면 IRRELEVANT. closed_and_outside는 A6에서 spans에 명시된 완전 목록이 질문 범위를
 포괄하고 대상이 밖에 있을 때만 true. 예시 목록이나 검색 무결과는 폐쇄 근거가 아니다."""
@@ -413,7 +424,7 @@ def _select(rows, index):
 
 def _review_priority(log):
     mismatch = log.get("reason") == "G1 mismatch" or log.get("label_disagreement")
-    return (not mismatch, bool(log.get("reason")), not log.get("shortcut"),
+    return (not mismatch, not log.get("label_disagreement"), bool(log.get("reason")), not log.get("shortcut"),
             abs(log.get("lcs_after", 0) - 0.25), log["qid"])
 
 

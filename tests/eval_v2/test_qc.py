@@ -255,3 +255,13 @@ def test_cross_kind_numeric_similarity_does_not_change_fact():
     assert not qc._matches([amount], [dict(kind="time", value="20:15", polarity="pos")])
     rule = dict(kind="entity", value="휴가 규정 제1조", polarity="pos")
     assert not qc._matches([rule], [rule | dict(value="휴가 규정 제11조")])
+
+
+def test_omitted_comparator_is_not_an_explicit_equality():
+    lower = dict(kind="value", value="60", unit="%", comparator="ge", polarity="pos")
+    upper = dict(lower, value="400", comparator="le")
+    assert qc._matches([lower, upper], [dict(lower, comparator=None), dict(upper, comparator=None)])
+    assert not qc._matches([lower], [dict(lower, comparator=None)])
+    assert not qc._matches([lower, upper], [dict(upper, comparator=None), dict(lower, comparator=None)])
+    assert not qc._matches([lower], [dict(lower, comparator="eq")])
+    assert not qc._matches([lower], [dict(lower, comparator="le")])
