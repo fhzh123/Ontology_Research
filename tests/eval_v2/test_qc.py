@@ -153,3 +153,41 @@ def test_files_and_manifest(tmp_path, monkeypatch):
     assert manifest["review_pending"] == 15
     assert len((tmp_path / "review_queue.jsonl").read_text().splitlines()) == 15
     assert all(json.loads(row)["qc"]["g5"] == "pending" for row in data.splitlines())
+
+
+def test_review_queue_includes_disputes_and_boundaries():
+    logs = [dict(qid=str(i), reason="G1 mismatch" if i < 20 else None,
+                 lcs_after=0.24, shortcut=False) for i in range(40)]
+    review = qc._review(logs)
+    assert len(review) == len({r["qid"] for r in review}) == 15
+    assert sum(r["reason"] is None for r in review) == 7
+
+
+def test_near_miss_below_quartile_cannot_certify_unknown(monkeypatch):
+    index = SimpleNamespace(rows={str(i): {"text": str(i)} for i in range(20)})
+    cert = [dict(chunk_id=str(i), rank=i+1) for i in range(20)]
+    r = example() | dict(archetype="A8", spans=[], nuggets=[], neg_certificate=cert)
+    labels = ["IRRELEVANT"] * 20
+    labels[5] = "NEAR_MISS"
+    monkeypatch.setattr(qc, "_ask", lambda *a: qc.Audit(labels=labels, closed_and_outside=False))
+    assert qc._audit(r, index, {}) == "no upper-quartile near miss"
+    labels[4] = "NEAR_MISS"
+    assert qc._audit(r, index, {}) is None
+
+
+def test_rare_type_can_displace_another_in_full_document():
+    index = SimpleNamespace(rows={}, docs={str(d): 100 for d in range(6)})
+    rows = []
+    for d in index.docs:
+        for arch in qc.ARCH_GOALS:
+            if arch == "A7" and d != "0":
+                continue
+            for _ in range(15):
+                r = example(len(rows))
+                r["spans"][0]["doc_id"] = d
+                r.update(archetype=arch, tier=2)
+                rows.append(r)
+    _, counts = qc._select(rows, index)
+    assert counts["archetypes"] == qc.ARCH_GOALS
+    assert max(counts["documents"].values()) <= 20
+    assert counts["below_minimum"] == []

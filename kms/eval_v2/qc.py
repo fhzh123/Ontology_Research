@@ -2,12 +2,14 @@
 from __future__ import annotations
 
 from collections import Counter, defaultdict
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import closing
 from datetime import datetime, timezone
 from difflib import SequenceMatcher
 from hashlib import sha1, sha256
 import json
 import math
+import os
 from pathlib import Path
 import re
 import unicodedata
@@ -17,9 +19,13 @@ from pydantic import BaseModel
 
 from .corpus import open_corpus
 from .roles import get_role_llm, role_spec
+from .schema import validate
 
 VERIFIERS = ("verifier_a", "verifier_b")
 TARGET = 100
+# Same 100-item distribution as OntoBench-Gen. No generator imports in QC.
+ARCH_GOALS = dict(A1=12, A2=14, A3=16, A4=12, A5=12, A6=12, A7=10, A8=12)
+TIER_GOALS = {1: 11, 2: 33, 3: 56}
 
 
 def _json(value):
@@ -200,7 +206,7 @@ def _tier(r, oracle, m0, ablated, top1):
 
 def _evaluate(r, index, log):
     _check_source(r, index)
-    qc = r["qc"] = dict(g1=None, g2=None, g3=None, g4=None, g5="pending")
+    qc = r["qc"]
     spans = [s["text"] for s in r["spans"]]
     original = r["question"]
     log["lcs_before"] = _lcs(r)
@@ -261,35 +267,71 @@ def _doc(r, index):
     anchor = r["gen"].get("anchor_chunk")
     if anchor in index.rows:
         return index.rows[anchor]["doc_id"]
-    return (r["spans"] or r["neg_certificate"])[0]["doc_id"] if r["spans"] else (
-        index.rows[r["neg_certificate"][0]["chunk_id"]]["doc_id"])
+    if r["spans"]:
+        return r["spans"][0]["doc_id"]
+    return index.rows[r["neg_certificate"][0]["chunk_id"]]["doc_id"]
 
 
 def _select(rows, index):
-    # Document floors first, then proportional fill. Scarce strata remain visible
-    # in the manifest instead of duplicating records to satisfy a quota.
-    by_doc = Counter()
-    by_type = Counter()
-    by_tier = Counter()
-    goals = {1: 11, 2: 33, 3: 56}
-    pool = [(r, _doc(r, index)) for r in rows]
-    chosen = []
-    while pool and len(chosen) < TARGET:
-        def priority(pair):
-            r, d = pair
-            return (not (index.docs[d] >= 20 and by_doc[d] < 3),
-                    by_type[r["archetype"]], by_tier[r["tier"]] / goals[r["tier"]],
-                    by_doc[d] / max(1, index.docs[d]), r["qid"])
+    """Bipartite quota allocation with reassignment along alternating paths.
 
-        r, doc = min(pool, key=priority)
-        pool.remove((r, doc))
-        if by_doc[doc] >= TARGET // 5:
-            continue
+    First cover documents. Then fill underrepresented types. If a document is
+    full, move an already assigned type to another document before relaxing
+    type targets. Never breach the document cap or duplicate an item.
+    """
+    buckets = defaultdict(list)
+    for r in sorted(rows, key=lambda x: x["qid"]):
+        buckets[_doc(r, index), r["archetype"]].append(r)
+    used, by_doc, by_type = Counter(), Counter(), Counter()
+
+    def assign(arch, docs, visited):
+        for d in docs:
+            key = (d, arch)
+            if d in visited or used[key] >= len(buckets.get(key, ())):
+                continue
+            visited.add(d)
+            if by_doc[d] >= TARGET // 5:
+                for old in ARCH_GOALS:
+                    if used[d, old] and assign(old, docs, visited):
+                        used[d, old] -= 1
+                        by_doc[d] -= 1
+                        break
+                else:
+                    continue
+            used[key] += 1
+            by_doc[d] += 1
+            return True
+        return False
+
+    def fill_one(docs):
+        for arch in sorted(ARCH_GOALS, key=lambda a: by_type[a] / ARCH_GOALS[a]):
+            if assign(arch, docs, set()):
+                by_type[arch] += 1
+                return True
+        return False
+
+    for d, size in sorted(index.docs.items()):
+        if size >= 20:
+            for _ in range(3):
+                if by_doc.total() == TARGET or not fill_one([d]):
+                    break
+    while by_doc.total() < TARGET:
+        docs = sorted(index.docs, key=lambda d: (by_doc[d]/index.docs[d], d))
+        if not fill_one(docs):
+            break
+
+    # Spend fixed (document, type) slots on scarce tiers first.
+    chosen, by_tier = [], Counter()
+    while used.total():
+        candidates = ((key, r) for key, items in buckets.items() if used[key] for r in items)
+        key, r = min(candidates, key=lambda x: (by_tier[x[1]["tier"]] / TIER_GOALS[x[1]["tier"]],
+                                                x[1]["qid"]))
         chosen.append(r)
-        by_doc[doc] += 1
-        by_type[r["archetype"]] += 1
+        buckets[key].remove(r)
         by_tier[r["tier"]] += 1
+        used[key] -= 1
     return chosen, dict(documents=dict(by_doc), archetypes=dict(by_type), tiers=dict(by_tier),
+                        archetype_targets=ARCH_GOALS, tier_targets=TIER_GOALS,
                         below_minimum=[d for d, n in index.docs.items() if n >= 20 and by_doc[d] < 3])
 
 
@@ -307,15 +349,40 @@ def _write(path, rows):
     return sha256(data).hexdigest()
 
 
-def run_qc(corpus_path, candidates_path, out_dir) -> dict:
-    from .schema import validate
+def _check(r, index):
+    log = {"qid": r["qid"], "archetype": r.get("archetype"), "question": r.get("question")}
+    r["qc"] = dict(g1=None, g2=None, g3=None, g4=None, g5="pending")
+    errors = validate(r, strict_qc=False)
+    try:
+        reason = None if errors else _evaluate(r, index, log)
+        if not errors and not reason:
+            errors = validate(r, strict_qc=True)
+        if errors:
+            reason = "schema: " + "; ".join(errors)
+    except (KeyError, ValueError, TypeError, IndexError) as exc:
+        reason = f"error: {exc}"
+    log.update(r["qc"])
+    log["reason"] = reason
+    return log
 
+
+def _review(logs):
+    # Reserve slots for actual boundary cases even when many G1 items failed.
+    ordered = sorted(logs, key=_review_priority)
+    disputes = [x for x in ordered if x.get("reason") == "G1 mismatch" or x.get("label_disagreement")]
+    boundary = [x for x in ordered if not x.get("reason") and not x.get("label_disagreement")]
+    shortlist = disputes[:8] + boundary[:7]
+    used = {x["qid"] for x in shortlist}
+    return (shortlist + [x for x in ordered if x["qid"] not in used])[:15]
+
+
+def run_qc(corpus_path, candidates_path, out_dir) -> dict:
     if role_spec("verifier_a")[0] == role_spec("verifier_b")[0]:
         raise ValueError("G1 requires independent model families")
     index = Index(corpus_path)
     out = Path(out_dir)
     out.mkdir(parents=True, exist_ok=True)
-    logs, survivors, records = [], [], {}
+    records = {}
     for line in Path(candidates_path).read_text(encoding="utf-8").splitlines():
         if not line.strip():
             continue
@@ -324,27 +391,18 @@ def run_qc(corpus_path, candidates_path, out_dir) -> dict:
         if qid in records:
             raise ValueError(f"duplicate qid: {qid}")
         records[qid] = r
-        log = {"qid": qid, "archetype": r["archetype"], "question": r["question"]}
-        try:
-            reason = _evaluate(r, index, log)
-            if not reason:
-                errors = validate(r, strict_qc=True)
-                if errors:
-                    reason = "schema: " + "; ".join(errors)
-        except (KeyError, ValueError, TypeError, IndexError) as exc:
-            reason = f"error: {exc}"
-        log.update(r.get("qc") or {})
-        log["g5"] = "pending"
-        log["reason"] = reason
-        logs.append(log)
-        if not reason:
-            survivors.append(r)
 
+    # Workers never share a SQLite connection. Index is already materialized,
+    # and map preserves input order for stable manifests and tie-breaking.
+    workers = max(1, int(os.getenv("KMS_CONCURRENCY") or 8))
+    with ThreadPoolExecutor(max_workers=workers) as pool:
+        logs = list(pool.map(lambda record: _check(record, index), records.values()))
+    survivors = [records[log["qid"]] for log in logs if not log["reason"]]
     selected, counts = _select(survivors, index)
     ids = {r["qid"] for r in selected}
     for log in logs:
         log["selected"] = log["qid"] in ids
-    review = [dict(records[log["qid"]], review=log) for log in sorted(logs, key=_review_priority)[:15]]
+    review = [dict(records[log["qid"]], review=log) for log in _review(logs)]
     _write(out / "qc_log.jsonl", logs)
     _write(out / "review_queue.jsonl", review)
     digest = _write(out / "eval_dataset_v2.jsonl", selected)
