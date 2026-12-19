@@ -23,7 +23,7 @@ def example(i=1):
 
 
 def reading(value="hello"):
-    return qc.Reading(state="ANSWERABLE", nuggets=[qc.Atom(value=value, polarity="pos")])
+    return qc.Reading(state="ANSWERABLE", nuggets=[qc.Atom(kind="text", vital=True, value=value, polarity="pos")])
 
 
 @pytest.fixture
@@ -35,6 +35,7 @@ def test_g1_is_blind_and_multiset_preserves_duplicates(index, monkeypatch):
     calls = []
 
     def ask(role, instruction, payload, model):
+        assert qc.SPEC_KO in instruction
         assert set(payload) == {"question", "evidence"}
         calls.append(role)
         return reading("hello" if role == "verifier_a" else "other")
@@ -91,7 +92,7 @@ def test_ablations_are_separate_and_top1_only_demotes(index, monkeypatch):
 
 
 @pytest.mark.parametrize("label,reason", [
-    ("NEAR_MISS", None), ("LEAK", "LEAK"), ("IRRELEVANT", "no upper-quartile near miss")])
+    ("NEAR_MISS", None), ("LEAK", "LEAK"), ("IRRELEVANT", "no top-20 near miss")])
 def test_unknown_is_audited_not_rejected_by_g1(index, monkeypatch, label, reason):
     r = example()
     r.update(archetype="A8", expected_state="UNKNOWN_ABSTAIN", nuggets=[], spans=[], proof_groups=[],
@@ -163,18 +164,18 @@ def test_review_queue_includes_disputes_and_boundaries():
     assert sum(r["reason"] is None for r in review) == 7
 
 
-def test_near_miss_below_quartile_cannot_certify_unknown(monkeypatch):
+def test_near_miss_anywhere_in_top_twenty_certifies_unknown(monkeypatch):
     index = SimpleNamespace(rows={str(i): {"text": str(i)} for i in range(20)})
     cert = [dict(chunk_id=str(i), rank=i+1) for i in range(20)]
     r = example() | dict(archetype="A8", spans=[], nuggets=[], neg_certificate=cert)
     labels = ["IRRELEVANT"] * 20
-    labels[5] = "NEAR_MISS"
+
     def classify(role, instruction, payload, model):
         return model(**dict(zip(payload["chunks"], labels)), closed_and_outside=False)
 
     monkeypatch.setattr(qc, "_ask", classify)
-    assert qc._audit(r, index, {}) == "no upper-quartile near miss"
-    labels[4] = "NEAR_MISS"
+    assert qc._audit(r, index, {}) == "no top-20 near miss"
+    labels[19] = "NEAR_MISS"
     assert qc._audit(r, index, {}) is None
 
 
@@ -207,7 +208,41 @@ def test_equivalent_range_requires_both_bounds_and_preserves_polarity():
     gold = [dict(value="60", unit="%(하한 비율)", comparator="ge", polarity="pos"),
             dict(value="400", unit="%(상한 비율)", comparator="le", polarity="pos")]
     interval = dict(value="60% ~ 400%", unit=None, comparator="range", polarity="pos")
-    assert qc._atoms(gold) == qc._atoms([interval])
-    assert qc._atoms(gold) != qc._atoms([interval | dict(value="60~400")])
-    assert qc._atoms(gold) != qc._atoms([interval | dict(value="60%~401%")])
-    assert qc._atoms(gold) != qc._atoms([interval | dict(polarity="neg")])
+    gold = [dict(n, kind="value") for n in gold]
+    interval["kind"] = "value"
+    assert qc._matches(gold, [interval])
+    assert not qc._matches(gold, [interval | dict(value="60~400")])
+    assert not qc._matches(gold, [interval | dict(value="60%~401%")])
+    assert not qc._matches(gold, [interval | dict(polarity="neg")])
+
+
+def test_g1_shared_match_ignores_background_but_keeps_distinct_facts():
+    base = dict(kind="time", value="20:10", vital=True, comparator="ge", polarity="pos")
+    alt = base | dict(value="20시10분이후")
+    extra = dict(kind="text", value="배경", vital=False, polarity="pos")
+    assert qc._matches([base], [alt, extra])
+    assert qc._matches([alt, extra], [base])
+    assert not qc._matches([base], [alt | dict(value="20:11")])
+    assert not qc._matches([base], [alt | dict(comparator="le")])
+    assert not qc._matches([base], [alt | dict(polarity="neg")])
+    amount = dict(kind="value", value="10", unit="일", polarity="pos")
+    assert not qc._matches([amount], [amount | dict(unit="개월")])
+    assert not qc._matches([amount], [amount | dict(vital=False)])
+
+
+def test_independent_verifiers_must_also_match_each_other(index, monkeypatch):
+    # Both derived phrases contain the candidate, but not one another.
+    r = example()
+    r["nuggets"][0]["value"] = "탭"
+    answers = iter([reading("인사 탭"), reading("관리 탭")])
+    monkeypatch.setattr(qc, "_read", lambda *args: next(answers))
+    log = {}
+    assert qc._evaluate(r, index, log) == "G1 mismatch"
+    assert log["roundtrip"] == [True, True]
+    assert not log["verifiers_agree"]
+
+
+def test_reversed_procedure_fails():
+    first = dict(kind="step", value="신청", polarity="pos")
+    last = dict(kind="step", value="승인", polarity="pos")
+    assert not qc._matches([first, last], [last, first], ordered=True)
