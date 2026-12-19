@@ -55,6 +55,7 @@ python -m kms.cli viz --ver v2
 | `kms/eval/` | 평가 하네스 및 버전/사내 시스템 비교 (`compare.py`) |
 | `viz/` | HTML 탐색기 |
 | `tests/` | pytest (`pytest tests`) |
+| `research_docs/` | 심층 연구 보고서 및 검증 원장 아카이브 (`01_*` KMS 아키텍처, `02_*` 온톨로지 평가·데이터셋 파이프라인) |
 
 ## 핵심 원칙
 - 출처 없는 사실 금지: 모든 클레임은 청크 원문의 정확한 부분문자열 인용과 문서 기준 span을 가진다.

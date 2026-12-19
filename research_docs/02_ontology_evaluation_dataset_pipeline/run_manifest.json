@@ -1,0 +1,98 @@
+{
+  "project_title": "Study 2: Formal Criteria of a Good Ontology, Zero-Leakage Evaluation Dataset Synthesis & Domain-Agnostic KMS Evaluation Pipeline",
+  "skill": "claude-deep-research",
+  "mode": "ultradeep",
+  "phases_executed": [
+    "1_SCOPE_&_V2_CODEBASE_AUDIT",
+    "2_PLAN_&_9_AGENT_DISPATCH",
+    "3_RETRIEVE_&_READONLY_DB_FORENSICS",
+    "4_TRIANGULATE_&_3_TRACK_CROSS_DEBATE",
+    "4.5_OUTLINE_&_METRIC_RECONCILIATION",
+    "5_SYNTHESIZE_MASTER_REPORT_&_PIPELINE_SPEC",
+    "6_CRITIQUE_&_CITATION_FACT_AUDIT",
+    "7_REFINE_&_RUNNABLE_POC_VERIFICATION",
+    "8_PACKAGE_MD_JSONL_HTML_PDF"
+  ],
+  "execution_date": "2026-12-18",
+  "high_materiality_assumptions": [
+    "All inspections of the user's v1/v2 codebase (/tmp/ontology_v2_codebase) and SQLite databases (v1, v1_full, v2, v2_full) were strictly read-only (mode=ro&immutable=1, SHA-256 verified invariant before and after).",
+    "A 'Good Ontology' in an enterprise Docs-to-RDB KMS is evaluated across arbitrary domains (Finance, Healthcare/Clinical, HR/Legal, Manufacturing/IT SOPs, B2B SaaS) without assuming a pre-existing human gold ontology (v1) exists in new domains.",
+    "Evaluation dataset generation MUST enforce a hard process/SQLite-authorizer firewall blocking TBox/ABox tables (onto_class, onto_property, entity, claim, tbox_proposal.json) to prevent tautological self-evaluation.",
+    "Statistical calibration (Prediction-Powered Inference / Stratified Cluster-Bootstrap) requires a fresh held-out human-annotated calibration split disjoint from prompt/rule-tuning data; git/codebase provenance audit (commit 30c597d, TASKS/E5_eval.md, notes/ENGINEER_5.md) confirmed that the existing 58 golden_cqs.jsonl items were synthesized offline by coding agent Engineer_5 from pre-OCR pymupdf text (0% human verification in the current Author-Answerer-Judge loop) and are explicitly labeled in-sample development diagnostics."
+  ],
+  "herdr_team_topology": [
+    {
+      "terminal": "t4k",
+      "agent": "Research_Manager",
+      "engine": "Antigravity (Gemini 4 Carbon)",
+      "role": "Research Director, 9-Agent Herdr UI Architect, Debate Moderator & Final Synthesizer"
+    },
+    {
+      "terminal": "t4d",
+      "agent": "Researcher_1",
+      "engine": "Claude Code (Opus 5.5)",
+      "role": "Track 1 Lead: Non-Degenerate Intrinsic Ontology Quality (OntoScore-v2.1), LIR* Reification Fix & Three-Term MDL PoC"
+    },
+    {
+      "terminal": "t4f",
+      "agent": "Researcher_2",
+      "engine": "Antigravity (Gemini)",
+      "role": "Track 2 Lead: Reference-Free Corpus Fidelity (CorpusFit-Bench), Span-Gaming Forensics & Three-Term Corpus-MDL Stress Tests"
+    },
+    {
+      "terminal": "t4h",
+      "agent": "Researcher_3",
+      "engine": "Codex (GPT)",
+      "role": "Track 3 Lead: 2x5 Factorized Extrinsic Ablation (M0..M4 x Retrieved/Oracle), Offline-vs-SLA Split & Shapley Schema Profiler"
+    },
+    {
+      "terminal": "t4m",
+      "agent": "Researcher_4",
+      "engine": "Antigravity (Gemini 4)",
+      "role": "Track 4 Lead: Zero-Leakage Ontology-Blind Dataset Synthesis (OntoBench-Gen) & 8 Universal Reasoning Archetypes"
+    },
+    {
+      "terminal": "t4n",
+      "agent": "Researcher_5",
+      "engine": "Claude Code (Sonnet 5.5)",
+      "role": "Track 5 Lead: Runnable Evaluation & Failure Attribution PoC (R5_eval_poc, F0..F6 Waterfall, Exporter Patch Verification 147->6)"
+    },
+    {
+      "terminal": "t5f",
+      "agent": "Researcher_6",
+      "engine": "Grok Build (Grok 4.7 high)",
+      "role": "Track 6 Lead: 5-Gate Dataset Quality Control (OntoBench-QC), Negative Evidence Certificates (S*_neg) & Cold-Start SNI Stratification"
+    },
+    {
+      "terminal": "t5g",
+      "agent": "Researcher_7",
+      "engine": "Grok Build (Grok 4.7 high)",
+      "role": "Track 7 Lead: 5-Domain Upper Ontology Portability Stress-Test (4 Surgical Primitives + Grammar) & 4-Layer OntoJudge-v2"
+    },
+    {
+      "terminal": "t4j",
+      "agent": "Jr_Researcher",
+      "engine": "Codex (GPT)",
+      "role": "Track 8 Lead: 71-Source Canonical Bibliography Verification, 42-arXiv Preprint Audit & Independent SQLite Metric Reproduction"
+    }
+  ],
+  "quality_audit_summary": {
+    "verified_sources_count": 71,
+    "evidence_records_count": 78,
+    "verified_claims_count": 8,
+    "min_sources_per_major_claim": 10,
+    "flagged_and_excluded_sources": [
+      {
+        "identifier": "GenQA (arXiv:2406.10323 / separate ICLR submission)",
+        "reason": "Flagged by Jr_Researcher in Round 2 audit due to withdrawn status on separate ICLR submission index and unverified filter-exclusivity wording; excluded from final bibliography."
+      }
+    ],
+    "empirical_poc_verifications": [
+      "Researcher_1 R1_metrics_poc.py & R1_metrics_poc_v2.py (OntoScore-v2.1, LIR* structural reification test, fake-leaf +41 bits MDL penalty across v1, v1_full, v2, v2_full)",
+      "Researcher_2 R2_mdl_lir_verify.py (Three-term Corpus-MDL Gain across v1_full, v2_full, and 4 adversarial gaming scenarios)",
+      "Researcher_3 AST-isolated deterministic 58-CQ evidence packing replay (SHA-256 invariant check, 14/42/43 needle channel decomposition)",
+      "Researcher_5 R5_eval_poc suite (111/111 cited chunk replay, pySHACL rerun & in-memory _typed() fix 147->6 violations, eval_v2_poc.py CQ11/54/57 deterministic fixes 38->44/58 agreement, F0..F6 waterfall, cluster-bootstrap CI)",
+      "Jr_Researcher jr_round2_check.py (Independent read-only SQLite reproduction of R1-R7 counts and 42 arXiv abstract verification checks)"
+    ]
+  }
+}
