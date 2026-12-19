@@ -259,6 +259,140 @@ def _has_disjoint_doc_scopes(ch_a: ChunkRec, ch_b: ChunkRec) -> bool:
     return True
 
 
+_RE_SPEC_NUM = re.compile(r"^-?\d+(?:\.\d+)?$")
+_RE_SPEC_INT = re.compile(r"^\d+$")
+_RE_SPEC_TIME = re.compile(r"^(?:[01]\d|2[0-4]):[0-5]\d(?:-(?:[01]\d|2[0-4]):[0-5]\d)?$")
+_RE_SPEC_DATE = re.compile(r"^(?:\d{4}-)?(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01])$")
+_RE_SPEC_NEG_SUFFIX = re.compile(r"(?:불가능|불가|[xX])$")
+_RE_SPEC_SENTENCE = re.compile(r"(?:입니다|합니다|됩니다|한다|된다|이다)[.!?]?$")
+_RE_PSEUDO_CATEGORY = re.compile(r"(?:불가능한|가능한|안\s*되는|되지\s*않는|않는|없는|하는|받는)\s+\S+$")
+_SPEC_STATES = frozenset({"ALLOWED", "DISALLOWED", "CONFLICT", "UNKNOWN"})
+
+
+def validate_nugget_format(nugget: dict[str, Any]) -> str | None:
+    """Validate a nugget's (kind, value, unit) against ``nugget_spec.SPEC_KO``.
+
+    Returns an error description string on violation, or ``None`` if valid.
+    """
+    kind = (nugget.get("kind") or "").lower()
+    val = (nugget.get("value") or "").strip()
+    if not val:
+        return "empty_value"
+    if kind == "value":
+        if not _RE_SPEC_NUM.match(val):
+            return f"value_not_numeric({val!r})"
+    elif kind == "count":
+        if not _RE_SPEC_INT.match(val):
+            return f"count_not_integer({val!r})"
+    elif kind == "time":
+        if not _RE_SPEC_TIME.match(val):
+            return f"time_invalid_format({val!r})"
+    elif kind == "date":
+        if not _RE_SPEC_DATE.match(val):
+            return f"date_invalid_format({val!r})"
+    elif kind == "state":
+        if val not in _SPEC_STATES:
+            return f"state_invalid_enum({val!r})"
+    elif kind in ("entity", "step"):
+        if len(val) > 15:
+            return f"{kind}_too_long({len(val)}>15)"
+        if _RE_SPEC_NEG_SUFFIX.search(val):
+            return f"{kind}_neg_suffix_use_polarity({val!r})"
+        if _RE_SPEC_SENTENCE.search(val):
+            return f"{kind}_sentence_form({val!r})"
+    elif kind == "text":
+        if len(val) > 25:
+            return f"text_too_long({len(val)}>25)"
+        if _RE_SPEC_NEG_SUFFIX.search(val):
+            return f"text_neg_suffix_use_polarity({val!r})"
+    else:
+        return f"unknown_kind({kind!r})"
+    return None
+
+
+def _content_tokens(text: str) -> list[str]:
+    """Domain-neutral normalized content tokens (postpositions stripped)."""
+    out: list[str] = []
+    for raw in _RE_ALNUM_TOKEN.findall(unicodedata.normalize("NFKC", text or "").lower()):
+        nm = _normalize_mention(raw)
+        if len(nm) >= 2:
+            out.append(nm)
+    return out
+
+
+def _is_question_restatement(question: str, answer_val: str) -> bool:
+    """True when an A2 answer entity merely restates words already in the question."""
+    q_norm = norm_text(question)
+    v_norm = norm_text(answer_val)
+    if not q_norm or len(v_norm) < 2:
+        return False
+    if v_norm in q_norm:
+        return True
+    v_toks = _content_tokens(answer_val)
+    if len(v_toks) >= 2:
+        q_tok_blob = norm_text(" ".join(_content_tokens(question)))
+        hits = sum(1 for t in v_toks if t in q_tok_blob or t in q_norm)
+        if hits / len(v_toks) >= 0.6:
+            return True
+    if len(v_norm) >= 4:
+        v_bi = {v_norm[i : i + 2] for i in range(len(v_norm) - 1)}
+        q_bi = {q_norm[i : i + 2] for i in range(len(q_norm) - 1)}
+        if v_bi and len(v_bi & q_bi) / len(v_bi) >= 0.65:
+            return True
+    return False
+
+
+def _a2_entity_check(
+    question: str,
+    nuggets: list[dict[str, Any]],
+    grounded_spans: list[dict[str, Any]],
+    chunks_by_id: dict[str, ChunkRec],
+) -> tuple[str | None, list[str]]:
+    """Validate A2 answer entities: no leak into question, no question restatement, explicit in source."""
+    source_parts: list[str] = []
+    for sp in grounded_spans:
+        source_parts.append(sp["text"])
+        ch = chunks_by_id.get(sp["chunk_id"])
+        if ch is not None:
+            source_parts.extend(ch.section_path)
+            source_parts.append(ch.text)
+    source_norm = norm_text(" ".join(source_parts))
+
+    leaked: list[str] = []
+    for n in nuggets:
+        if not n.get("vital", True):
+            continue
+        kind = (n.get("kind") or "").lower()
+        val = (n.get("value") or "").strip()
+        if not val:
+            continue
+        if kind == "entity" or (kind == "text" and len(val) <= 15):
+            vn = norm_text(val)
+            if len(vn) >= 2 and vn in norm_text(question):
+                leaked.append(val)
+    if leaked:
+        return "a2_answer_entity_in_question", leaked
+
+    for n in nuggets:
+        if not n.get("vital", True):
+            continue
+        kind = (n.get("kind") or "").lower()
+        val = (n.get("value") or "").strip()
+        if not val or kind != "entity":
+            continue
+        if _RE_PSEUDO_CATEGORY.search(val):
+            return "a2_pseudo_category_entity", [val]
+        if _is_question_restatement(question, val):
+            return "a2_entity_restates_question", [val]
+        vn = norm_text(val)
+        if vn and vn not in source_norm:
+            v_toks = _content_tokens(val)
+            matched = sum(1 for t in v_toks if t in source_norm)
+            if not v_toks or matched / len(v_toks) < 0.6:
+                return "a2_entity_not_explicit_in_source", [val]
+    return None, []
+
+
 def _a2_leaked_entities(question: str, nuggets: list[dict[str, Any]]) -> list[str]:
     """Return answer entity strings from A2 vital nuggets that leaked verbatim into ``question``."""
     q_norm = norm_text(question)
@@ -952,16 +1086,20 @@ _ARCH_INSTRUCTIONS: dict[str, str] = {
         "expected_state='ANSWERABLE'. SPEC_KO 형식에 맞춰 vital 너깃(value/time/date/count)을 원자 값으로 적고 근거 스팬 1개 이상 연결하라."
     ),
     "A2": (
-        "아키타입 A2 (분류·부분 상속, 부모명 마스킹): 상위 범주(전체 제도·지역·유형·화면 범주)에 규정된 규칙을 하위 구체 항목에 적용해 묻거나, "
-        "하위 항목이 속하는 상위 범주를 묻는 질문을 작성하라. "
-        "핵심 금지 규칙: 질문에 상위 범주명이나 정답 entity 문자열(nuggets[*].value)이 그대로 들어가면 안 된다! "
-        "반드시 부모/정답 범주명을 숨기고(마스킹) 하위 구체 항목·기능·사례로 질문하라. "
+        "아키타입 A2 (분류·부분 상속, 부모명 마스킹): 원문(본문 또는 section 제목)에 **명시적으로 이름이 존재하는 상위 부모/범주**의 규칙이 "
+        "하위 구체 항목에 적용되는 질문, 또는 하위 항목이 속하는 명시적 상위 범주를 묻는 질문을 작성하라. "
+        "엄격 금지 규칙: "
+        "(1) 원문에 없는 설명구·서술구(예: '~이 불가능한 주문'처럼 질문 문구를 되풀이해 만든 가짜 범주명)를 entity 정답으로 지어내지 말라. "
+        "(2) 질문에 정답 entity 문자열이나 상위 범주명이 그대로 들어가면 안 된다(반드시 마스킹하고 하위 구체 항목으로 질문). "
+        "(3) 질문이 묻는 항목은 1~2개로 제한하라. "
         "소속/분류 근거 스팬과 규칙 스팬을 함께 spans 및 proof_groups(2개 이상)에 넣어라. expected_state='ANSWERABLE'."
     ),
     "A3": (
         "아키타입 A3 (다중 조건 결합): 두 가지 이상의 조건(자격·시각·예외·채널·수치 등)을 동시에 적용해야 답할 수 있는 구체적 시나리오 질문을 작성하라. "
         "모든 조건을 만족하거나 예외 조건이 결합된 경우 expected_state='ANSWERABLE', 한 조건은 위반하지만 다른 속성(예: 기준 값)은 유효한 경우 expected_state='PARTIAL_CONSTRAINT_VIOLATION'. "
-        "각 조건 축을 뒷받침하는 스팬을 spans 및 proof_groups에 모두 포함하고, 질문이 직접 묻는 원자 사실만 vital=true 너깃으로 적어라."
+        "핵심 규칙: vital=true 너깃은 질문이 직접 묻는 항목과 정확히 1:1로 대응해야 하며(배경/미질의 항목 제외), "
+        "각 너깃의 kind와 value는 SPEC_KO 형식을 엄격히 지켜라(숫자만→value, 가능/불가→state, 대상 이름→entity, 시각→time). "
+        "각 조건 축을 뒷받침하는 스팬을 spans 및 proof_groups에 모두 포함하라."
     ),
     "A4": (
         "아키타입 A4 (절차 순서·선행조건): 업무 절차의 단계 순서, 선행 요건, 예외 시 조치 순서를 묻는 질문을 작성하라. "
@@ -1005,10 +1143,11 @@ _GEN_SYS = (
 공통 엄격 규칙:
 1. 원문에 없는 사실은 절대 지어내지 말라(A8의 질문 대상만 원문에 없는 근접 항목이어야 함).
 2. 질문은 실제 업무 담당자/사용자의 자연스러운 한국어 구어·문어체로 의역해 작성하라. 원문 문구를 길게 복사하지 말라(어휘 지름길 방지).
-3. 질문에 문서 ID(D01 등), 페이지 번호, "제공된 문서에 따르면" 같은 메타 표현을 절대 쓰지 말라.
-4. spans[*].text는 반드시 해당 chunk_id 원문에서 글자 그대로 복사한 연속 부분문자열이어야 한다(생략·요약·오타 수정 금지, 8~220자 권장).
-5. 모든 nugget.span_ids와 proof_groups는 spans에 존재하는 sid만 참조하라.
-6. A8은 반드시 expected_state='UNKNOWN_ABSTAIN', nuggets=[], spans=[], proof_groups=[]로 출력하라.
+3. 질문 하나는 묻는 핵심 항목을 1~2개로 제한하라(A3 다중 조건 결합과 A5 완전 열거·집계만 예외).
+4. 질문에 문서 ID(D01 등), 페이지 번호, "제공된 문서에 따르면" 같은 메타 표현을 절대 쓰지 말라.
+5. spans[*].text는 반드시 해당 chunk_id 원문에서 글자 그대로 복사한 연속 부분문자열이어야 한다(생략·요약·오타 수정 금지, 8~220자 권장).
+6. 모든 nugget.span_ids와 proof_groups는 spans에 존재하는 sid만 참조하라.
+7. A8은 반드시 expected_state='UNKNOWN_ABSTAIN', nuggets=[], spans=[], proof_groups=[]로 출력하라.
 
 """
     + SPEC_KO
@@ -1233,9 +1372,33 @@ def _ground_and_assemble(
     if not any(n["vital"] for n in grounded_nuggets):
         grounded_nuggets[0]["vital"] = True
 
-    # A2 parent/answer entity leakage check: answer entity string must not appear in question
-    if arch == "A2" and _a2_leaked_entities(question, grounded_nuggets):
-        return None, "a2_answer_entity_in_question"
+    # Strict SPEC_KO kind/value format validation on every nugget
+    format_errors = [
+        f"{n['nid']}:{err}"
+        for n in grounded_nuggets
+        if (err := validate_nugget_format(n)) is not None
+    ]
+    if format_errors:
+        return None, f"nugget_format_invalid:{'; '.join(format_errors[:3])}"
+
+    # Limit asked items per question to 1-2 (except A3 multi-condition & A5 enumeration)
+    vital_nuggets = [n for n in grounded_nuggets if n["vital"]]
+    if arch in ("A1", "A2", "A6") and len(vital_nuggets) > 2:
+        return None, "too_many_vital_nuggets"
+    if arch == "A7" and len(vital_nuggets) > 3:
+        return None, "too_many_vital_nuggets"
+    if arch not in ("A3", "A5") and question.count("?") > 2:
+        return None, "too_many_subquestions"
+    if arch == "A4":
+        non_step_vital = [n for n in vital_nuggets if n["kind"] != "step"]
+        if len(non_step_vital) > 2:
+            return None, "too_many_vital_nuggets"
+
+    # A2 parent/answer entity check: no question leak, no question restatement, explicit in source
+    if arch == "A2":
+        a2_err, _ = _a2_entity_check(question, grounded_nuggets, grounded_spans, chunks_by_id)
+        if a2_err is not None:
+            return None, a2_err
 
     # Remap proof_groups
     proof_groups: list[list[str]] = []
@@ -1390,18 +1553,43 @@ def generate(
         except Exception as exc:
             return slot, None, p_sha1, type(exc).__name__
 
-    def _rewrite_a2(
+    _RETRYABLE_PREFIXES = (
+        "nugget_format_invalid:",
+        "a2_answer_entity_in_question",
+        "a2_entity_restates_question",
+        "a2_pseudo_category_entity",
+        "a2_entity_not_explicit_in_source",
+        "too_many_vital_nuggets",
+        "too_many_subquestions",
+    )
+
+    def _retry_with_feedback(
         slot: CandidateSlot,
         orig_item: _LLMGeneratedItem,
-        leaked: list[str],
+        reason: str,
     ) -> tuple[_LLMGeneratedItem | None, str]:
         sys_p, usr_p = _build_prompt(slot, chunks_by_id)
-        fix_usr = (
-            usr_p
-            + f"\n\n[다시 쓰기 요청] 이전 질문({orig_item.question!r})에 정답 entity/범주 문자열 {leaked} 이(가) 그대로 노출되었습니다. "
-            "정답 문자열과 상위 범주명을 질문에서 완전히 제거(마스킹)하고 하위 항목·구체적 행위 중심으로 자연스럽게 다시 작성하라. "
-            "스팬과 너깃은 SPEC_KO 규칙을 그대로 유지하라."
-        )
+        if reason.startswith("nugget_format_invalid:"):
+            detail = reason.split(":", 1)[1]
+            fix_msg = (
+                f"이전 출력의 너깃 형식이 SPEC_KO를 위반했습니다({detail}). "
+                "value는 순수 숫자(쉼표 제외), count는 정수, time은 HH:MM 또는 HH:MM-HH:MM, "
+                "date는 YYYY-MM-DD/MM-DD, state는 ALLOWED|DISALLOWED|CONFLICT|UNKNOWN, "
+                "entity/step은 15자 이내 명사구(불가/X 접미사 금지→polarity='neg'), text는 25자 이내로 정확히 고쳐 다시 출력하라. "
+                "질문이 묻는 항목과 vital=true 너깃이 1:1로 대응해야 한다."
+            )
+        elif reason in ("too_many_vital_nuggets", "too_many_subquestions"):
+            fix_msg = (
+                f"이전 질문({orig_item.question!r})이 너무 많은 항목을 한꺼번에 묻습니다. "
+                "질문이 묻는 핵심 항목을 1~2개로 줄이고 vital=true 너깃도 1~2개로 간결하게 다시 작성하라."
+            )
+        else:
+            fix_msg = (
+                f"이전 A2 출력({orig_item.question!r})이 검사({reason})에 걸렸습니다. "
+                "원문(본문·제목)에 명시적으로 존재하는 고유 상위 범주명을 사용하되 질문에서는 그 범주명/정답 entity를 숨기고(마스킹), "
+                "질문 문구를 되풀이하는 서술구('~불가능한 주문' 등)를 정답 entity로 쓰지 말고 다시 작성하라."
+            )
+        fix_usr = usr_p + "\n\n[다시 쓰기 요청] " + fix_msg
         p_sha1 = hashlib.sha1(f"{sys_p}\x1e{fix_usr}".encode("utf-8")).hexdigest()
         try:
             return llm.complete_json(sys_p, fix_usr, _LLMGeneratedItem, max_tokens=2000), p_sha1
@@ -1437,9 +1625,8 @@ def generate(
                 prompt_sha1=p_sha1,
                 bm25=bm25,
             )
-            if rec is None and reason == "a2_answer_entity_in_question":
-                leaked = _a2_leaked_entities(item.question, [n.model_dump() for n in item.nuggets])
-                rewritten, rw_sha1 = _rewrite_a2(slot, item, leaked)
+            if rec is None and reason and any(reason.startswith(p) for p in _RETRYABLE_PREFIXES):
+                rewritten, rw_sha1 = _retry_with_feedback(slot, item, reason)
                 if rewritten is not None:
                     rec, reason = _ground_and_assemble(
                         qid,
@@ -1451,7 +1638,7 @@ def generate(
                         bm25=bm25,
                     )
             if rec is None:
-                drop_reasons[reason or "grounding_failed"] += 1
+                drop_reasons[(reason or "grounding_failed").split(":", 1)[0]] += 1
                 continue
             q_norm = re.sub(r"\s+", "", rec["question"]).lower()
             if q_norm in seen_questions:
